@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprar entradas · Festival del Agricultor</title>
+<meta name="theme-color" content="#070a1c">
+<link rel="icon" href="assets/icono-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sistema.css">
+<style>
+.tipos{display:grid;gap:10px;}
+.tipo{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;cursor:pointer;
+  background:rgba(247,236,214,.06);border:2px solid rgba(247,236,214,.14);transition:border-color .2s,background .2s;}
+.tipo input{position:absolute;opacity:0;pointer-events:none;}
+.tipo .talon{flex:none;width:58px;text-align:center;border-right:2px dashed rgba(247,236,214,.25);padding-right:12px;}
+.tipo .talon b{display:block;font-family:var(--f-display);font-weight:400;font-size:30px;line-height:1;color:var(--oro);}
+.tipo .talon small{font-weight:800;font-size:10px;letter-spacing:.14em;text-transform:uppercase;}
+.tipo .que{flex:1;min-width:0;}
+.tipo .que b{display:block;font-weight:800;font-size:16px;}
+.tipo .que small{display:block;color:var(--gris);font-size:12.5px;}
+.tipo .precio{text-align:right;font-family:var(--f-display);font-weight:400;font-size:24px;line-height:1;}
+.tipo .precio small{display:block;font-family:var(--f-texto);font-weight:700;font-size:10.5px;color:var(--gris);letter-spacing:.06em;text-transform:uppercase;margin-top:4px;}
+.tipo:has(input:checked){border-color:var(--oro);background:rgba(244,194,91,.1);}
+.tipo.agotado{opacity:.45;cursor:not-allowed;}
+.tipo .estado{position:absolute;top:-9px;right:12px;font-weight:800;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--rojo);color:#fff;border-radius:999px;padding:3px 9px;}
+.tipo .estado.pocas{background:var(--oro);color:#1b1306;}
+.cantidad{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;}
+.cantidad span{font-weight:700;}
+.contador{display:flex;align-items:center;gap:6px;}
+.contador button{width:46px;height:46px;border-radius:12px;border:none;cursor:pointer;font:800 24px var(--f-texto);color:#1b1306;background:var(--crema);}
+.contador button:disabled{opacity:.35;cursor:default;}
+.contador output{min-width:44px;text-align:center;font-family:var(--f-display);font-size:30px;}
+.resumen{margin-top:18px;border-top:1px dashed rgba(247,236,214,.22);padding-top:14px;}
+.resumen div{display:flex;justify-content:space-between;font-size:14px;color:var(--gris);}
+.resumen .total{margin-top:8px;color:var(--crema);font-weight:800;font-size:15px;align-items:baseline;}
+.resumen .total b{font-family:var(--f-display);font-weight:400;font-size:34px;letter-spacing:.01em;}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.medios{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.medios span{font-weight:700;font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(247,236,214,.08);border:1px solid rgba(247,236,214,.16);}
+.logos{margin-top:12px;max-width:100%;border-radius:10px;background:#fff;padding:6px;}
+.sandbox{background:#7c2d12;color:#ffedd5;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;margin-top:12px;}
+.cerrada{display:none;}
+</style>
+</head>
+<body>
+<main class="marco">
+  <a class="cabeza" href="/"><img src="assets/logo-festival-v3-200.webp" width="58" height="58" alt="">
+    <span><small>Fernández · 9 y 10 de enero</small><b>Festival del Agricultor</b></span></a>
+
+  <h1>Comprá tu <em>entrada</em></h1>
+  <p class="bajada">Elegís, pagás online y el QR te llega al correo al instante.</p>
+  <div class="sandbox" id="sandbox" hidden>MODO PRUEBA (sandbox de ePagos): los pagos no son reales.</div>
+  <div class="tarjeta cerrada" id="cerrada"><p>La venta online todavía no está abierta. Volvé a la <a href="/">página del festival</a>.</p></div>
+
+  <form id="compra" novalidate>
+    <section class="tarjeta">
+      <p class="paso"><span>1</span>¿Qué noche?</p>
+      <div class="tipos" id="tipos"></div>
+      <div class="cantidad">
+        <span id="cant-label">¿Cuántas?</span>
+        <div class="contador">
+          <button type="button" id="menos" aria-label="Una menos">−</button>
+          <output id="cant" aria-live="polite">1</output>
+          <button type="button" id="mas" aria-label="Una más">+</button>
+        </div>
+      </div>
+      <div class="resumen">
+        <div><span id="r-linea">—</span></div>
+        <div class="total"><span>Total</span><b id="r-total">—</b></div>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <p class="paso"><span>2</span>Tus datos</p>
+      <label for="nombre">Nombre y apellido</label>
+      <input id="nombre" name="nombre" autocomplete="name" required>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
+      <p class="ayuda">Ahí te llegan las entradas: revisalo bien.</p>
+      <label for="dni">DNI</label>
+      <input id="dni" name="dni" inputmode="numeric" autocomplete="off" maxlength="9" required>
+      <p class="ayuda">Con tu email y tu DNI recuperás las entradas si se te pierde el mail.</p>
+    </section>
+
+    <section class="tarjeta">
+      <p class="paso"><span>3</span>Pagás</p>
+      <p style="font-size:14px;">Te llevamos a <b>ePagos</b>, la plataforma de pago. Podés pagar con:</p>
+      <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Transferencia</span><span>Débito</span><span>Crédito</span></div>
+      <img class="logos" id="logos" alt="Medios de pago aceptados" hidden>
+      <p class="ayuda" style="margin-top:12px;">Para pagar con QR: en ePagos elegí <b>Billetera → Otras billeteras</b>. Si comprás desde el celular, el QR se escanea desde otro teléfono o desde la app de tu banco.</p>
+      <div class="error" id="error" role="alert"></div>
+      <button class="btn" id="pagar" type="submit" style="margin-top:16px;">Ir a pagar</button>
+    </section>
+  </form>
+
+  <p class="pie">¿Ya compraste? <a href="/mis-entradas">Mis entradas</a> · <a href="/">Volver al festival</a></p>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const pesos = n => '$' + Number(n).toLocaleString('es-AR');
+let CFG = null, tipo = null, cant = 1;
+const pedido = new URLSearchParams(location.search).get('tipo');
+const TALON = { sab: ['Sáb', '9'], dom: ['Dom', '10'], abono: ['Abono', '2'] };
+const DETALLE = { sab: 'Raly Barrionuevo, Dúo Coplanacu y más', dom: 'Orellana Lucca, JLS Ternura y más', abono: 'Sábado + domingo · una entrada por noche' };
+
+function pintarTipos() {
+  $('#tipos').innerHTML = Object.entries(CFG.tipos).map(([k, t]) => {
+    const agotado = t.estado === 'agotado';
+    const marca = agotado ? '<span class="estado">Agotado</span>' : t.estado === 'pocas' ? '<span class="estado pocas">Quedan pocas</span>' : '';
+    return `<label class="tipo${agotado ? ' agotado' : ''}">
+      <input type="radio" name="tipo" value="${k}" ${agotado ? 'disabled' : ''}>${marca}
+      <span class="talon"><small>${TALON[k][0]}</small><b>${TALON[k][1]}</b></span>
+      <span class="que"><b>${t.nombre}</b><small>${DETALLE[k]}</small></span>
+      <span class="precio">${pesos(t.final)}</span></label>`;
+  }).join('');
+  document.querySelectorAll('input[name=tipo]').forEach(r => r.addEventListener('change', () => { tipo = r.value; actualizar(); }));
+  const inicial = [pedido, 'sab', 'dom', 'abono'].find(k => k && CFG.tipos[k] && CFG.tipos[k].estado !== 'agotado');
+  if (inicial) { document.querySelector(`input[value=${inicial}]`).checked = true; tipo = inicial; }
+}
+function actualizar() {
+  const t = tipo && CFG.tipos[tipo];
+  $('#cant').textContent = cant;
+  $('#menos').disabled = cant <= 1; $('#mas').disabled = cant >= CFG.maxEntradas;
+  $('#cant-label').textContent = tipo === 'abono' ? '¿Cuántos abonos?' : '¿Cuántas entradas?';
+  if (!t) return;
+  // Un solo precio, sin costo de servicio aparte (pedido de José, 27/10).
+  $('#r-linea').textContent = `${cant} × ${t.nombre} (${pesos(t.final)})`;
+  $('#r-total').textContent = pesos(t.final * cant);
+  $('#pagar').textContent = `Ir a pagar ${pesos(t.final * cant)}`;
+}
+$('#menos').onclick = () => { if (cant > 1) { cant--; actualizar(); } };
+$('#mas').onclick = () => { if (cant < CFG.maxEntradas) { cant++; actualizar(); } };
+$('#dni').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+
+function error(msg) { const e = $('#error'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
+
+$('#compra').addEventListener('submit', async ev => {
+  ev.preventDefault(); error('');
+  const datos = { tipo, cantidad: cant, nombre: $('#nombre').value.trim(), email: $('#email').value.trim(), dni: $('#dni').value.trim() };
+  if (!tipo) return error('Elegí la noche o el abono.');
+  if (datos.nombre.length < 3) { $('#nombre').focus(); return error('Falta tu nombre y apellido.'); }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email)) { $('#email').focus(); return error('Revisá el email: ahí te llegan las entradas.'); }
+  if (datos.dni.length < 7) { $('#dni').focus(); return error('Revisá el DNI (solo números).'); }
+  const b = $('#pagar'), texto = b.textContent;
+  b.disabled = true; b.textContent = 'Preparando el pago…';
+  try {
+    const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'No se pudo iniciar la compra.');
+    // ePagos no abre con un enlace: hay que enviarle un formulario.
+    const f = document.createElement('form'); f.method = 'POST'; f.action = d.checkout.url;
+    Object.entries(d.checkout.campos).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); });
+    document.body.appendChild(f); f.submit();
+  } catch (e) {
+    error(e.message); b.disabled = false; b.textContent = texto;
+    fetch('/api/config').then(r => r.json()).then(c => { CFG = c; const t = tipo; pintarTipos(); if (t && CFG.tipos[t].estado !== 'agotado') { tipo = t; document.querySelector(`input[value=${t}]`).checked = true; } actualizar(); }).catch(() => {});
+  }
+});
+
+fetch('/api/config').then(r => r.json()).then(c => {
+  CFG = c;
+  if (!c.ventaAbierta) { $('#compra').style.display = 'none'; $('#cerrada').style.display = 'block'; return; }
+  if (c.sandbox) $('#sandbox').hidden = false;
+  if (c.logosPago) { $('#logos').src = c.logosPago; $('#logos').hidden = false; $('#logos').onerror = () => { $('#logos').hidden = true; }; }
+  pintarTipos(); actualizar();
+}).catch(() => error('No pudimos cargar los precios. Revisá tu conexión y recargá la página.'));
+</script>
+</body>
+</html>

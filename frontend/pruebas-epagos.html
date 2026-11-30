@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plan de certificación ePagos — Festival del Agricultor</title>
+<style>
+  :root{--tinta:#141018;--gris:#5c5560;--linea:#e5e1e8;--fondo:#f7f6f9;--acento:#0f766e;--acento-luz:#e6f4f2;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:var(--fondo);color:var(--tinta);line-height:1.55;}
+  .wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px;}
+  header{background:linear-gradient(135deg,#0b5650,var(--acento));color:#fff;border-radius:14px;padding:22px 24px;margin-bottom:18px;}
+  header h1{font-size:22px;font-weight:800;}
+  header p{opacity:.92;font-size:14px;margin-top:5px;}
+  .aviso{background:#fef3c7;border:1px solid #fbbf24;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:13.5px;}
+  .caso{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px 18px;margin-bottom:12px;}
+  .caso .id{font-family:Consolas,monospace;font-weight:800;color:var(--acento);font-size:13px;}
+  .caso h3{font-size:16px;margin:3px 0 6px;}
+  .caso p{font-size:13.5px;color:var(--gris);}
+  .caso .pasos{background:var(--fondo);border-radius:9px;padding:11px 14px;margin:10px 0;font-size:13px;}
+  .caso .pasos b{color:var(--tinta);}
+  .esperado{font-size:13px;color:#166534;background:#f0fdf4;border-left:3px solid #16a34a;padding:8px 12px;border-radius:0 8px 8px 0;margin-top:8px;}
+  button{background:var(--acento);color:#fff;border:none;border-radius:22px;padding:10px 22px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px;}
+  button:hover{background:#0b5650;} button:disabled{background:#9ca3af;cursor:default;}
+  .tarjetas{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px 18px;margin-bottom:18px;font-size:13.5px;}
+  .tarjetas code{background:var(--fondo);padding:2px 6px;border-radius:5px;font-family:Consolas,monospace;}
+  .err{color:#b91c1c;font-size:13px;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Plan de certificación ePagos</h1>
+  <p>Festival del Agricultor · los casos que pide ePagos para liberar las credenciales de producción.</p>
+</header>
+
+<div class="aviso">
+  <b>⚠️ Corre contra producción con ePagos en SANDBOX.</b><br>Los pagos son de mentira, pero las operaciones quedan registradas en ePagos y son las que hay que reportar.<br>
+  Cada botón crea la operación con el monto y el identificador que pide el plan, y te lleva al
+  checkout de ePagos en otra pestaña. <b>No hace falta anotar nada:</b> el registro de abajo trae
+  de ePagos el número de transacción y el estado de cada prueba, y arma el reporte.
+</div>
+
+<div class="aviso" style="background:#fee2e2;border-color:#f87171;"><b>Si una prueba se acredita, el sistema emite una entrada</b> y llega el mail con el QR a la casilla del sistema. Es normal. Esas órdenes están marcadas como certificación: <b>no cuentan como ventas ni ocupan cupo</b>.</div>
+<div class="tarjetas">
+  <b>Tarjetas de prueba</b><br>
+  ✅ Aprueban → VISA crédito <code>4507 9900 0000 4905</code> · VISA débito <code>4517 7210 0485 6075</code><br>
+  ❌ <b>Rechaza</b> → MASTERCARD <code>5323 6222 7777 7785</code><br>
+  CVV <code>123</code> · Vencimiento <code>12-2026</code>
+</div>
+
+<div class="caso">
+  <div class="id">11002 · OBLIGATORIO</div>
+  <h3>Tarjeta — prueba de acreditación</h3>
+  <p>El caso principal: un pago que sale bien de punta a punta.</p>
+  <div class="pasos">Elegí <b>Crédito / débito</b> y usá la <b>VISA</b> <code>4507 9900 0000 4905</code> · CVV <code>123</code> · vto <code>12/26</code> · <b>1 cuota</b>. El titular puede ser cualquier nombre.</div>
+  <div class="esperado">Esperado: operación <b>acreditada</b> y vuelta a la página de pago exitoso. <b>Emite una entrada real con QR y manda el mail</b> — está bien, después se limpia.</div>
+  <button onclick="ir(this,'11002',{todosLosMedios:true})">Iniciar caso 11002</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11003 · OBLIGATORIO</div>
+  <h3>Tarjeta — prueba de rechazo</h3>
+  <p>Verifica que el sistema maneje bien un pago rechazado.</p>
+  <div class="pasos">Elegí <b>tarjeta de crédito</b> y usá la <b>MASTERCARD</b> <code>5323 6222 7777 7785</code> · CVV <code>123</code> · vto <code>12/26</code>. <b>Esa tarjeta rechaza siempre.</b><br><br>El nombre del titular da igual: ePagos confirmó que <b>no se valida</b> contra los datos de la tarjeta. Lo de «CALL» no servía.</div>
+  <div class="esperado">Esperado: operación <b>rechazada</b> y vuelta a la página de error.</div>
+  <button onclick="ir(this,'11003',{todosLosMedios:true,sinDatosPagador:true})">Iniciar caso 11003</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11004 · OBLIGATORIO</div>
+  <h3>Tarjeta — prueba de cancelación</h3>
+  <p style="color:#b45309;"><b>Hecho el 17/10 (transacción 6444131):</b> vuelve a la página de error con 02007 «El usuario canceló el pago», pero en ePagos queda en P y no en C. Igual que con Olympia: se reporta.</p>
+  <div class="pasos">Elegí <b>Crédito / débito</b>, volvé a <b>Métodos de pago</b> (arriba) y apretá <b>Cancelar pago</b> → <b>Cerrar y cancelar pago</b>. En la pantalla de la tarjeta no aparece el botón.</div>
+  <div class="esperado">Esperado: operación <b>cancelada</b> (estado C) y vuelta a la página de error.</div>
+  <button onclick="ir(this,'11004',{todosLosMedios:true})">Iniciar caso 11004</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11005 · OBLIGATORIO</div>
+  <h3>Efectivo / Homebanking — generación</h3>
+  <p>Este caso habilita <b>todos</b> los medios, aunque en la venta real estén excluidos.</p>
+  <div class="pasos">Elegí <b>efectivo</b> u <b>homebanking</b> y completá. <b>Probá descargar la boleta</b> con las instrucciones de pago: el plan lo pide expresamente.</div>
+  <div class="esperado">Esperado: operación <b>adeudada</b> (estado O) y boleta descargable.</div>
+  <button onclick="ir(this,'11005',{todosLosMedios:true})">Iniciar caso 11005</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11006 · OBLIGATORIO</div>
+  <h3>Efectivo / Homebanking — cancelación</h3>
+  <p style="color:#b45309;"><b>Hecho el 17/10 (transacción 6444133):</b> igual que el 11004, vuelve con 02007 pero queda en P.</p>
+  <div class="pasos">Elegí <b>Efectivo</b> → <b>Pago Fácil</b>, volvé a <b>Métodos de pago</b> y apretá <b>Cancelar pago</b> → <b>Cerrar y cancelar pago</b>.</div>
+  <div class="esperado">Esperado: operación <b>cancelada</b> y vuelta a la página de error.</div>
+  <button onclick="ir(this,'11006',{todosLosMedios:true})">Iniciar caso 11006</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11007 · OBLIGATORIO</div>
+  <h3>Operación con fecha de vencimiento</h3>
+  <p>Manda <code>opc_fecha_vencimiento</code> con la fecha de hoy.</p>
+  <div class="pasos">Pagá normalmente con <b>tarjeta de débito</b>, sin poner CALL.</div>
+  <div class="esperado">Esperado: operación <b>acreditada</b> y vuelta a la página de éxito.</div>
+  <button onclick="ir(this,'11007',{vencimiento:hoy()})">Iniciar caso 11007</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11008 · OPCIONAL (pero conviene)</div>
+  <h3>Transferencias — generación</h3>
+  <p>Es el camino del QR, el medio por el que se va a vender casi todo. Por eso vale la pena hacerlo igual.</p>
+  <div class="pasos">Elegí <b>Transferencias</b> → <b>Transferencias 3.0</b> → <b>Pagar</b>. ePagos muestra un <b>código QR</b> para escanear con cualquier billetera (es lo que va a ver el público). Si pide CUIT de origen, poné <code>30715084291</code>.</div>
+  <div class="esperado">Esperado: la operación queda <b>adeudada</b> y vuelve a la página de pago pendiente.</div>
+  <button onclick="ir(this,'11008',{todosLosMedios:true})">Iniciar caso 11008</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso">
+  <div class="id">11009 · OPCIONAL</div>
+  <h3>Debin — generación</h3>
+  <p>Solo si llegamos a habilitar Debin. Hoy está dentro de Transferencias.</p>
+  <div class="pasos">Elegí <b>Transferencias</b> → <b>Debin</b> y usá un CUIT y CBU de la tabla de pruebas de ePagos.</div>
+  <div class="esperado">Esperado: la operación queda <b>adeudada</b>.</div>
+  <button onclick="ir(this,'11009',{todosLosMedios:true})">Iniciar caso 11009</button>
+  <div class="hist" style="font-size:12px;color:#0f766e;margin-top:6px;font-family:Consolas,monospace;"></div>
+  <div class="err"></div>
+</div>
+
+<div class="caso" style="border-color:#16a34a;background:#f0fdf4;">
+  <div class="id" style="color:#166534;">CASOS DE API · OBLIGATORIOS</div>
+  <h3>Token y conciliación</h3>
+  <p>No abren el checkout: el sistema le consulta directo a la API de ePagos y muestra la respuesta.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button onclick="api(this,'11001')">11001 · Token</button>
+    <button onclick="api(this,'21001')">21001 · Pagos por fecha</button>
+    <button onclick="api(this,'21002')">21002 · Pagos adicionales</button>
+  </div>
+  <div id="api-res" style="font-size:13px;font-family:Consolas,monospace;margin-top:10px;white-space:pre-wrap;"></div>
+  <p style="margin-top:10px;"><b>22001/22003</b> las direcciones de aviso responden (se informan en el mail) · <b>31001</b> no aplica: se usa Obtener Pago.</p>
+</div>
+
+<div class="caso" style="border-color:#0f766e;">
+  <div class="id">REGISTRO</div>
+  <h3>Operaciones de prueba y su estado en ePagos</h3>
+  <p>Las últimas 30 operaciones de certificación, con el estado que tienen <b>ahora</b> en ePagos. Tocá actualizar después de cada prueba.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button onclick="registro(this)">Actualizar registro</button>
+    <button onclick="reporte(this)" style="background:#334155;">Copiar reporte para ePagos</button>
+  </div>
+  <div id="reg" style="margin-top:12px;overflow:auto;"></div>
+  <textarea id="rep" style="display:none;width:100%;height:260px;margin-top:10px;font:12.5px Consolas,monospace;border:1px solid var(--linea);border-radius:10px;padding:10px;"></textarea>
+</div>
+
+<script>
+  function hoy(){ return new Date().toISOString().slice(0,10); }
+  async function ir(btn, caso, extra){
+    const err = btn.parentElement.querySelector('.err');
+    err.textContent = '';
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Creando operación…';
+    try{
+      const r = await fetch('/api/dev/certificacion/' + caso, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(extra||{})
+      });
+      const d = await r.json();
+      if(!r.ok) throw new Error(d.error || 'Error');
+      const f = document.createElement('form');
+      f.method='POST'; f.action=d.checkout.url; f.target='_blank';
+      Object.entries(d.checkout.campos).forEach(([k,v])=>{
+        const i=document.createElement('input'); i.type='hidden'; i.name=k; i.value=v; f.appendChild(i);
+      });
+      document.body.appendChild(f); f.submit();
+      // Se vuelve a habilitar: los casos se pueden repetir cuantas veces haga falta.
+      const info = btn.parentElement.querySelector('.hist');
+      if(info) info.textContent = 'Última operación creada: ' + d.orderId;
+      setTimeout(()=>{ btn.disabled=false; btn.textContent='Repetir caso ' + caso; }, 1200);
+    }catch(e){
+      err.textContent = 'No se pudo: ' + (e.message||'') + '.';
+      btn.disabled=false; btn.textContent=t;
+    }
+  }
+
+  // ── Casos de API ──
+  const API_RES = {};
+  async function api(btn, caso){
+    const t = btn.textContent; btn.disabled = true; btn.textContent = 'Consultando…';
+    try{
+      const r = await fetch('/api/dev/certificacion-api/' + caso, { method:'POST' });
+      const d = await r.json();
+      API_RES[caso] = d;
+      document.getElementById('api-res').textContent = Object.entries(API_RES).map(([c, x]) =>
+        (x.ok ? '✅ ' : '❌ ') + c + ' · ' + (x.detalle || x.error || '') + (x.muestra && x.muestra.length ? '\n   ' + x.muestra.join('\n   ') : '')).join('\n');
+    }catch(e){ document.getElementById('api-res').textContent = '❌ ' + caso + ': ' + e.message; }
+    btn.disabled = false; btn.textContent = t;
+  }
+
+  // ── Registro ──
+  const ESPERADO = { '11002':'A', '11003':'R', '11004':'C', '11005':'O', '11006':'C', '11007':'A', '11008':'O', '11009':'O' };
+  const NOMBRE = { '11002':'Tarjeta — acreditación', '11003':'Tarjeta — rechazo', '11004':'Tarjeta — cancelación', '11005':'Efectivo / homebanking — generación',
+    '11006':'Efectivo / homebanking — cancelación', '11007':'Operación con vencimiento', '11008':'Transferencia — generación', '11009':'Debin — generación' };
+  let OPS = [];
+  async function registro(btn){
+    const t = btn ? btn.textContent : ''; if (btn){ btn.disabled = true; btn.textContent = 'Consultando a ePagos…'; }
+    try{
+      const r = await fetch('/api/dev/certificacion'); const d = await r.json();
+      if(!r.ok) throw new Error(d.error || 'Error');
+      OPS = d.operaciones;
+      document.getElementById('reg').innerHTML = !OPS.length ? '<p>Todavía no hay operaciones de prueba.</p>' :
+        '<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="text-align:left;"><th>Caso</th><th>Transacción</th><th>Estado</th><th>Esperado</th><th>Medio</th><th>Creada</th></tr>' +
+        OPS.map(o => { const bien = o.estado && o.estado === ESPERADO[o.caso];
+          return `<tr style="border-top:1px solid var(--linea);"><td><b>${o.caso}</b></td><td>${o.transaccion || '—'}</td>
+            <td style="color:${bien ? '#166534' : '#92400e'};font-weight:700;">${o.estadoNombre}${o.estado ? ' (' + o.estado + ')' : ''}</td>
+            <td>${ESPERADO[o.caso] || '—'}</td><td>${o.medio || '—'}</td><td>${new Date(o.creada).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td></tr>`; }).join('') + '</table>';
+    }catch(e){ document.getElementById('reg').textContent = 'No se pudo: ' + e.message; }
+    if (btn){ btn.disabled = false; btn.textContent = t; }
+  }
+  async function reporte(btn){
+    if (!OPS.length) await registro();
+    const filas = Object.keys(NOMBRE).map(c => {
+      const ops = OPS.filter(o => o.caso === c && o.transaccion);
+      const buena = ops.find(o => o.estado === ESPERADO[c]);
+      const x = buena || ops[0];
+      return x ? `${c} · ${NOMBRE[c]} · transacción ${x.transaccion} · estado ${x.estadoNombre} (${x.estado})${buena ? '' : ' ← no dio lo esperado (' + ESPERADO[c] + ')'}`
+               : `${c} · ${NOMBRE[c]} · sin hacer`;
+    });
+    const apis = ['11001','21001','21002'].map(c => API_RES[c] ? `${c} · ${API_RES[c].ok ? 'OK' : 'FALLÓ'} · ${API_RES[c].detalle || API_RES[c].error}` : `${c} · sin correr`);
+    const texto = 'Plan de pruebas E-Checkout · Organismo 23662 · Festival del Agricultor\n\n' + filas.join('\n') + '\n\n' + apis.join('\n') +
+      '\n22001/22003 · URL de avisos de pagos: ' + location.origin + '/api/webhooks/epagos' +
+      '\n             URL de avisos de devoluciones: ' + location.origin + '/api/webhooks/epagos/devoluciones' +
+      '\n31001 · No aplica: usamos el método de API Obtener Pago';
+    const ta = document.getElementById('rep'); ta.style.display = 'block'; ta.value = texto; ta.select();
+    try { await navigator.clipboard.writeText(texto); btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = 'Copiar reporte para ePagos', 2000); } catch(e) {}
+  }
+  registro();
+</script>
+</div>
+</body>
+</html>

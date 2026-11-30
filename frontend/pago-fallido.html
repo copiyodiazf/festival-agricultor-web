@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El pago no se completó · Festival del Agricultor</title>
+<meta name="theme-color" content="#070a1c">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sistema.css">
+</head>
+<body>
+<main class="marco">
+  <a class="cabeza" href="/"><img src="assets/logo-festival-v3-200.webp" width="58" height="58" alt="">
+    <span><small>Fernández · 9 y 10 de enero</small><b>Festival del Agricultor</b></span></a>
+  <section class="tarjeta centro">
+    <h1>El pago <em>no se completó</em></h1>
+    <p class="bajada"><b style="color:var(--crema)">No se te cobró nada.</b> Puede pasar si se cancela, si la tarjeta lo rechaza o si se corta la conexión.</p>
+    <div class="aviso" style="margin-top:16px;text-align:left;">
+      <b>Para pagar con QR:</b> en la pantalla de ePagos elegí <b>Billetera → Otras billeteras</b> y escaneá el código con Mercado Pago, MODO o la app de tu banco.
+      Si comprás desde el celular, conviene escanearlo con otro teléfono.
+    </div>
+    <p style="margin-top:18px;"><a class="btn" href="/comprar">Intentar de nuevo</a></p>
+    <p style="margin-top:10px;"><a class="btn linea" href="/">Volver al festival</a></p>
+    <p class="ayuda" id="detalle" style="margin-top:14px;"></p>
+  </section>
+</main>
+<script>
+  const p = new URLSearchParams(location.search);
+  if (p.get('msg') || p.get('cod')) document.getElementById('detalle').textContent = 'Detalle para soporte: ' + [p.get('cod'), p.get('msg')].filter(Boolean).join(' · ');
+</script>
+</body>
+</html>

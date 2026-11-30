@@ -1,0 +1,22 @@
+{
+  "name": "fernandez-festival-backend",
+  "version": "1.0.0",
+  "description": "Venta de entradas del 1er Festival del Agricultor (Fernández, 9 y 10 de enero de 2027)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "mysql2": "^3.22.5",
+    "nodemailer": "^9.0.1",
+    "qrcode": "^1.5.4",
+    "sequelize": "^6.37.8"
+  }
+}
