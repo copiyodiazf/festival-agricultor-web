@@ -43,6 +43,10 @@
 .logos{margin-top:12px;max-width:100%;border-radius:10px;background:#fff;padding:6px;}
 .sandbox{background:#7c2d12;color:#ffedd5;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;margin-top:12px;}
 .cerrada{display:none;}
+.qr-como{margin-top:14px;font-size:13.5px;line-height:1.45;}
+.qr-como ol{margin:8px 0 0 20px;display:grid;gap:4px;}
+.qr-como p{margin-top:10px;}
+.qr-como p b{color:var(--oro);}
 </style>
 </head>
 <body>
@@ -87,10 +91,21 @@
 
     <section class="tarjeta">
       <p class="paso"><span>3</span>Pagás</p>
-      <p style="font-size:14px;">Te llevamos a <b>ePagos</b>, la plataforma de pago. Podés pagar con:</p>
-      <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Transferencia</span><span>Débito</span><span>Crédito</span></div>
+      <p style="font-size:14px;">Te llevamos a <b>ePagos</b>, la plataforma de pago. No hace falta que te crees una cuenta. Podés pagar con:</p>
+      <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Débito</span><span>Crédito</span></div>
       <img class="logos" id="logos" alt="Medios de pago aceptados" hidden>
-      <p class="ayuda" style="margin-top:12px;">Para pagar con QR: en ePagos elegí <b>Billetera → Otras billeteras</b>. Si comprás desde el celular, el QR se escanea desde otro teléfono o desde la app de tu banco.</p>
+      <!-- En ePagos, "Transferencias" y "Billetera" terminan en el MISMO QR (forma 44), que se muestra en la pantalla
+           donde se compra: desde un solo celular no se puede pagar (José, 29/12/2026: aclararlo, sin recomendar tarjeta). -->
+      <div class="aviso qr-como">
+        <b>Cómo se paga con QR</b>
+        <ol>
+          <li>En ePagos elegí <b>Transferencias</b> o <b>Billetera</b> y tocá <b>Pagar</b>.</li>
+          <li>Aparece un código QR en la pantalla.</li>
+          <li>Escanealo con la app de Mercado Pago, MODO, Cuenta DNI, Ualá, BNA+ o la de tu banco, y confirmá el pago.</li>
+        </ol>
+        <p><b>Necesitás otro dispositivo.</b> El QR aparece en la pantalla donde estás comprando, y un celular no puede escanear su propia pantalla.
+          Si vas a pagar con la billetera de tu celular, hacé la compra desde una computadora, una tablet u otro teléfono.</p>
+      </div>
       <div class="error" id="error" role="alert"></div>
       <button class="btn" id="pagar" type="submit" style="margin-top:16px;">Ir a pagar</button>
     </section>

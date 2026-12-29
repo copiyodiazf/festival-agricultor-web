@@ -708,7 +708,7 @@ footer{background:#04060f;padding:56px 0 calc(110px + env(safe-area-inset-bottom
     <ol class="como-compras">
       <li class="revelar"><h3>Elegís</h3><p>La noche del sábado, la del domingo o el abono para las dos.</p></li>
       <li class="revelar" style="--d:90ms"><h3>Pagás online</h3><p>Sin efectivo y desde tu casa.</p>
-        <div class="medios"><span>Crédito</span><span>Débito</span><span>Transferencia</span><span>Mercado Pago</span><span>MODO</span></div></li>
+        <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Débito</span><span>Crédito</span></div></li>
       <li class="revelar" style="--d:180ms"><h3>Te llega el QR</h3><p>Al correo, en el momento. En la puerta lo mostrás desde el celular: no hace falta imprimirlo.</p></li>
     </ol>
 
@@ -1218,7 +1218,8 @@ function pintarPreguntas() {
       : 'En los próximos días, acá mismo y desde el celular. Guardá esta página: el día que abre la venta, el botón de compra aparece acá.'],
     ['¿Cómo me llega la entrada?', 'Al correo que pongas al comprar, con un código QR. En la puerta lo mostrás desde el celular: no hace falta imprimirlo.'],
     ['¿Hay abono para las dos noches?', `Sí: vale para el sábado y el domingo${abono}, y sale menos que dos entradas sueltas.`],
-    ['¿Con qué puedo pagar?', 'Online, con tarjeta de crédito o débito, transferencia, Mercado Pago o MODO. Si preferís pagar en efectivo, vas a poder hacerlo en los puntos de venta físicos, que se anuncian con la apertura de la venta.'],
+    // El QR de pago se muestra en la pantalla donde se compra: hace falta otro dispositivo para escanearlo (José, 29/12/2026).
+    ['¿Con qué puedo pagar?', 'Online, con QR o con tarjeta de débito o crédito. El QR se escanea con la app de Mercado Pago, MODO, Cuenta DNI o tu banco, y necesitás otro dispositivo: aparece en la pantalla donde comprás y un celular no puede escanear su propia pantalla. Si vas a pagar con la billetera de tu celular, hacé la compra desde una computadora, una tablet u otro teléfono. Si preferís pagar en efectivo, vas a poder hacerlo en los puntos de venta físicos, que se anuncian con la apertura de la venta.'],
     ['¿Puedo comprar para otras personas?', 'Sí. Cada entrada tiene su propio QR, así que podés reenviárselas a quienes vienen con vos.'],
     FESTIVAL.menoresGratisHasta && ['¿Los menores pagan?', `Los menores de ${FESTIVAL.menoresGratisHasta} años entran gratis.`],
     FESTIVAL.puertas && ['¿A qué hora abren las puertas?', `Las dos noches, a las ${FESTIVAL.puertas}.`],
