@@ -9,7 +9,8 @@ const Orden = sequelize.define('Orden', {
   nombre:    { type: DataTypes.STRING, allowNull: false },
   email:     { type: DataTypes.STRING, allowNull: false },
   dni:       { type: DataTypes.STRING, allowNull: true },
-  // epagos = online · punto = venta física (la carga un vendedor, al mismo precio final que online)
+  // epagos = online con ePagos (QR, débito, crédito) · chytapay = online por transferencia con CVU (desde el 31/12/2026)
+  // punto = venta física (la carga un vendedor, al mismo precio final que online)
   // cortesia / prueba = no son venta · certificacion = plan de pruebas de ePagos
   metodo:    { type: DataTypes.STRING, defaultValue: 'epagos' },
   vendedor:  { type: DataTypes.STRING, allowNull: true },    // usuario del punto de venta
@@ -21,11 +22,16 @@ const Orden = sequelize.define('Orden', {
   // 'reversada' = ePagos devolvió o anuló el pago: la entrada deja de servir en la puerta.
   // 'abandonada' = quedó sin pagar y se archivó; la repesca la sigue mirando.
   estado:    { type: DataTypes.ENUM('pendiente', 'pagada', 'reversada', 'abandonada'), defaultValue: 'pendiente' },
-  paymentId: { type: DataTypes.STRING, allowNull: true },
+  paymentId: { type: DataTypes.STRING, allowNull: true },    // ePagos: id de transacción · Chytapay: paymentRequestId
   medioPago: { type: DataTypes.STRING, allowNull: true },    // transferencia, billetera, debito, credito...
   medioId:   { type: DataTypes.STRING, allowNull: true },
   pagadaEn:  { type: DataTypes.DATE, allowNull: true },
   avisadoEn: { type: DataTypes.DATE, allowNull: true },      // recordatorio por compra a medio camino
+  // Chytapay: titular de la cuenta que transfirió (lo informa Chytapay al conciliar).
+  pagador:   { type: DataTypes.STRING, allowNull: true },
+  // Chytapay: qué pasó con la pantalla de pago en el celular del comprador (navegador, pasos, pedidos a
+  // Chytapay con su demora). Sin datos personales. Sirve para saber dónde se traba el que no paga.
+  traza:     { type: DataTypes.TEXT, allowNull: true },
 }, {
   tableName: 'ordenes',
   timestamps: true,

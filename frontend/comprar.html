@@ -47,6 +47,24 @@
 .qr-como ol{margin:8px 0 0 20px;display:grid;gap:4px;}
 .qr-como p{margin-top:10px;}
 .qr-como p b{color:var(--oro);}
+/* Cómo pagás: transferencia (Chytapay) o QR/tarjeta (ePagos). Solo aparece con la cuenta de Chytapay conectada. */
+[hidden]{display:none!important;}
+.medios-elegir{display:grid;gap:10px;margin-bottom:14px;}
+.medio{position:relative;display:flex;gap:12px;align-items:flex-start;padding:13px 15px;border-radius:16px;cursor:pointer;
+  background:rgba(247,236,214,.06);border:2px solid rgba(247,236,214,.14);transition:border-color .2s,background .2s;}
+.medio input{position:absolute;opacity:0;pointer-events:none;}
+.medio .punto{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid rgba(247,236,214,.45);margin-top:2px;}
+.medio:has(input:checked){border-color:var(--oro);background:rgba(244,194,91,.1);}
+.medio:has(input:checked) .punto{border:6px solid var(--oro);}
+.medio b{display:block;font-weight:800;font-size:16px;}
+.medio small{display:block;color:var(--gris);font-size:12.5px;line-height:1.4;margin-top:2px;}
+.medio .sello{position:absolute;top:-9px;right:12px;font-weight:800;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--oro);color:#1b1306;border-radius:999px;padding:3px 9px;}
+.importante{margin-top:12px;}
+/* Pago simulado (solo pruebas en una PC, en lugar de la pantalla de Chytapay) */
+.simulado{position:fixed;inset:0;background:rgba(10,8,18,.85);display:none;align-items:center;justify-content:center;padding:16px;z-index:60;}
+.simulado.abierto{display:flex;}
+.simulado .caja{background:#101533;border:1px solid rgba(244,194,91,.3);border-radius:18px;max-width:420px;width:100%;padding:22px;text-align:center;}
 </style>
 </head>
 <body>
@@ -57,6 +75,7 @@
   <h1>Comprá tu <em>entrada</em></h1>
   <p class="bajada">Elegís, pagás online y el QR te llega al correo al instante.</p>
   <div class="sandbox" id="sandbox" hidden>MODO PRUEBA (sandbox de ePagos): los pagos no son reales.</div>
+  <div class="sandbox" id="sandbox-cy" hidden>MODO PRUEBA de Chytapay: las transferencias no son reales.</div>
   <div class="tarjeta cerrada" id="cerrada"><p>La venta online todavía no está abierta. Volvé a la <a href="/">página del festival</a>.</p></div>
 
   <form id="compra" novalidate>
@@ -91,6 +110,24 @@
 
     <section class="tarjeta">
       <p class="paso"><span>3</span>Pagás</p>
+      <!-- Desde el 31/12/2026 conviven dos cobros. Con la cuenta de Chytapay del organizador conectada (/api/config →
+           medios.chytapay) se elige: transferencia con CVU (anda en el mismo celular) o ePagos (QR desde otro dispositivo,
+           débito o crédito). Sin Chytapay, todo como antes: solo ePagos. -->
+      <div class="medios-elegir" id="medios-elegir" hidden>
+        <label class="medio"><input type="radio" name="medio" value="chytapay"><span class="punto"></span><span class="sello">Desde el celu</span>
+          <span><b>Transferencia</b><small>Te damos un número de cuenta (CVU) y transferís desde la app de tu banco o tu billetera. Se hace todo en el mismo celular.</small></span></label>
+        <label class="medio"><input type="radio" name="medio" value="epagos"><span class="punto"></span>
+          <span><b>QR, débito o crédito</b><small>Con ePagos. El QR aparece en la pantalla: se escanea desde otro dispositivo.</small></span></label>
+      </div>
+
+      <div id="caja-chytapay" hidden>
+        <p style="font-size:14px;">Te damos un número de cuenta (CVU) para transferir desde la app de tu banco o tu billetera:</p>
+        <div class="medios"><span>Mercado Pago</span><span>Cuenta DNI</span><span>Ualá</span><span>MODO</span><span>Cualquier banco</span></div>
+        <div class="aviso importante"><b>Importante:</b> transferí desde una cuenta <b>a tu nombre</b> y, cuando te lo pida, poné el DNI del titular de esa cuenta. Si transfiere otra persona, el pago no se reconoce solo.</div>
+        <div class="aviso importante" id="en-app" hidden><b>Estás viendo esto dentro de una app</b> (Instagram, Facebook o TikTok). Para que la pantalla de pago abra sin problemas, tocá el menú <b>⋯</b> y elegí <b>Abrir en el navegador</b>.</div>
+      </div>
+
+      <div id="caja-epagos">
       <p style="font-size:14px;">Te llevamos a <b>ePagos</b>, la plataforma de pago. No hace falta que te crees una cuenta. Podés pagar con:</p>
       <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Débito</span><span>Crédito</span></div>
       <img class="logos" id="logos" alt="Medios de pago aceptados" hidden>
@@ -106,13 +143,23 @@
         <p><b>Necesitás otro dispositivo.</b> El QR aparece en la pantalla donde estás comprando, y un celular no puede escanear su propia pantalla.
           Si vas a pagar con la billetera de tu celular, hacé la compra desde una computadora, una tablet u otro teléfono.</p>
       </div>
+      </div>
       <div class="error" id="error" role="alert"></div>
+      <div class="aviso importante" id="ya-transferi" role="status" hidden></div>
       <button class="btn" id="pagar" type="submit" style="margin-top:16px;">Ir a pagar</button>
     </section>
   </form>
 
   <p class="pie">¿Ya compraste? <a href="/mis-entradas">Mis entradas</a> · <a href="/">Volver al festival</a></p>
 </main>
+
+<div class="simulado" id="simulado"><div class="caja">
+  <p class="paso" style="justify-content:center;">Pago simulado</p>
+  <p class="ayuda">Esto aparece solo en las pruebas, en lugar de la pantalla de Chytapay.</p>
+  <p style="margin:14px 0;font-size:15px;">Total <b id="sim-total"></b></p>
+  <button class="btn" id="sim-pagar" type="button">Simular que pagó</button>
+  <p style="margin-top:10px;"><button class="btn linea" id="sim-cancelar" type="button">Cancelar</button></p>
+</div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -153,34 +200,178 @@ $('#dni').addEventListener('input', e => { e.target.value = e.target.value.repla
 
 function error(msg) { const e = $('#error'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
 
+// ── Cómo pagás: Chytapay (transferencia con CVU) o ePagos (QR, débito, crédito) ──
+let MEDIO = 'epagos';
+function pintarMedio() {
+  const cy = MEDIO === 'chytapay';
+  $('#caja-chytapay').hidden = !cy; $('#caja-epagos').hidden = cy;
+  $('#sandbox').hidden = !(CFG.sandbox && !cy); $('#sandbox-cy').hidden = !(CFG.chytapaySandbox && cy);
+  $('#ya-transferi').hidden = true;
+}
+document.querySelectorAll('input[name=medio]').forEach(r => r.addEventListener('change', () => { MEDIO = r.value; error(''); pintarMedio(); }));
+
+// ── Chytapay (sale de las galas, C:\galas-sistema) ──
+// El SDK lo servimos nosotros (copia de npm @chytapay/integration-widget 1.7.0, dist/sdk.iife.js): la compra no
+// depende de unpkg. Para actualizarlo, bajar la versión nueva con npm pack, copiarla a vendor/ y cambiar este nombre.
+const SDK = '/vendor/chytapay-sdk-1.7.0.js';
+const SDK_ESPERA = 15000;        // si el SDK no carga en este tiempo, se avisa
+const PANTALLA_ESPERA = 25000;   // si la pantalla de Chytapay no avisa que está lista, se cierra y se explica qué hacer
+// Navegadores internos de apps (Instagram, Facebook, TikTok…): ahí la pantalla de pago a veces no abre.
+const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Snapchat|Line\//i.test(navigator.userAgent);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function cargarSDK() {
+  if (window.ChytaPay) return Promise.resolve();
+  return new Promise((ok, mal) => {
+    const falla = () => mal(new Error('No cargó la pantalla de pago. Revisá tu conexión y tocá «Ir a pagar» de nuevo: tu compra sigue guardada.'));
+    const t = setTimeout(falla, SDK_ESPERA);
+    const s = document.createElement('script'); s.src = SDK;
+    s.onload = () => { clearTimeout(t); ok(); }; s.onerror = () => { clearTimeout(t); falla(); };
+    document.head.appendChild(s);
+  });
+}
+const exito = orden => { location.href = '/pago-exitoso?orden=' + encodeURIComponent(orden); };
+function reactivar() { $('#pagar').disabled = false; actualizar(); }
+
+// Traza: qué pasa con la pantalla de pago en este celular (pasos y pedidos a Chytapay, sin datos personales).
+// Lo que se repite seguido (la pantalla pregunta cada 5 s si ya llegó la plata) va resumido.
+let ORDEN = null, LISTA = false, PASOS = 0;
+let CVU_DADO = false;   // Chytapay ya le dio el CVU: puede haber transferido aunque cierre la pantalla
+const REPE = { clave: '', n: 0, max: 0 };
+const fetchOriginal = window.fetch.bind(window);
+function enviarTraza(paso) {
+  if (++PASOS > 120) return;
+  fetchOriginal(`/api/orders/${encodeURIComponent(ORDEN)}/traza`, { method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paso }) }).catch(() => {});
+}
+function soltarRepetidas() {
+  if (REPE.n) enviarTraza(`↻ ${REPE.clave} ×${REPE.n}${REPE.max ? ` (hasta ${REPE.max}ms)` : ''}`);
+  REPE.n = 0; REPE.max = 0;
+}
+function traza(paso, clave = paso, ms = 0) {
+  if (!ORDEN) return;
+  if (clave === REPE.clave) { REPE.n++; REPE.max = Math.max(REPE.max, ms); if (REPE.n >= 12) soltarRepetidas(); return; }
+  soltarRepetidas();
+  REPE.clave = clave;
+  enviarTraza(paso);
+}
+// El SDK de Chytapay corre en esta página: sus pedidos a la API quedan anotados con el estado y la demora.
+window.fetch = async (url, op) => {
+  const u = String(url?.url || url);
+  if (!ORDEN || !/chytapay\.com\.ar\/v1\//.test(u) || /widget-events/.test(u)) return fetchOriginal(url, op);
+  const metodo = String(op?.method || 'GET').toUpperCase();
+  const ruta = `${metodo} ${u.replace(/^https:\/\/[^/]+/, '').replace(/\?.*/, '').replace(/[0-9a-f]{8}-[0-9a-f-]{27,28}/gi, ':id')}`;
+  const t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
+  try {
+    const r = await fetchOriginal(url, op), t = ms();
+    traza(`${ruta} → ${r.status} ${t}ms`, `${ruta} → ${r.status}`, t);
+    if (metodo === 'POST' && /\/payer$/.test(ruta) && r.ok) CVU_DADO = true;
+    return r;
+  } catch (e) { traza(`${ruta} → FALLÓ (${e?.name || 'error'}) ${ms()}ms`); throw e; }
+};
+// Lo que la pantalla de Chytapay le avisa a esta página (lista, DNI ingresado, abrir Mercado Pago…).
+window.addEventListener('message', ev => {
+  if (!/^https:\/\/widget(-test)?\.chytapay\.com\.ar$/.test(ev.origin)) return;
+  const t = String(ev.data?.type || '').replace(/^chytapay:/, '');
+  if (t === 'ready') LISTA = true;
+  if (t && t !== 'height') traza('pantalla: ' + t.slice(0, 40));
+});
+// Si se va a otra app (la del banco, para transferir) y cuándo vuelve.
+document.addEventListener('visibilitychange', () => traza(document.hidden ? 'salió de la página' : 'volvió a la página'));
+
+// Al que ya tiene el CVU y cierra la pantalla (o se le vence esperando): que no transfiera dos veces.
+function avisoTransferencia() {
+  if (!CVU_DADO) return false;
+  const wa = CFG?.ayudaWhatsapp;
+  const texto = `Hola, transferí para las entradas del Festival del Agricultor a nombre de ${$('#nombre').value.trim()} y todavía no me llegaron.`;
+  $('#ya-transferi').innerHTML = `<b>¿Ya hiciste la transferencia?</b> No la hagas de nuevo. A veces el banco tarda en acreditarla:
+    apenas llegue, las entradas te llegan solas a <b>${esc($('#email').value.trim())}</b> (mirá también en spam).
+    Si todavía no transferiste, tocá «Ir a pagar» de nuevo.${wa ? ` Si en una hora no te llegaron,
+    <a href="https://wa.me/${encodeURIComponent(wa)}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">escribinos por WhatsApp</a>.` : ''}`;
+  $('#ya-transferi').hidden = false;
+  return true;
+}
+
+async function abrirPago(d) {
+  if (d.pago.pk === 'simulado') {
+    $('#sim-total').textContent = pesos(d.total); $('#simulado').classList.add('abierto');
+    $('#sim-pagar').onclick = async () => { await fetch('/api/dev/confirmar/' + encodeURIComponent(d.orderId), { method: 'POST' }); exito(d.orderId); };
+    $('#sim-cancelar').onclick = () => { $('#simulado').classList.remove('abierto'); reactivar(); };
+    return;
+  }
+  const t0 = performance.now();
+  try { await cargarSDK(); } catch (e) { traza('SDK no cargó'); throw e; }
+  traza(`SDK cargado ${Math.round(performance.now() - t0)}ms${EN_APP ? ' · navegador de app' : ''}`);
+  ChytaPay.init({ pk: d.pago.pk });
+  LISTA = false;
+  let mano = null;
+  // Si la pantalla de Chytapay no termina de abrir, no queda girando para siempre: se cierra y se explica qué hacer.
+  const vigia = setTimeout(() => {
+    if (LISTA) return;
+    traza(`la pantalla no abrió en ${PANTALLA_ESPERA / 1000} s`);
+    try { mano?.close(); } catch {}
+    error(`La pantalla de pago no terminó de abrir. Tu compra sigue guardada: tocá «Ir a pagar» de nuevo. Si vuelve a pasar, ${EN_APP ? 'abrí esta página en el navegador (menú ⋯ › Abrir en el navegador), ' : 'probá con Chrome o Safari, '}con otra conexión (wifi o datos) o elegí QR o tarjeta.`);
+    reactivar();
+  }, PANTALLA_ESPERA);
+  mano = ChytaPay.checkout({
+    paymentId: d.pago.paymentId,
+    // onSuccess es solo para la pantalla: la entrada la emite el aviso firmado que le llega al servidor.
+    onSuccess: () => { clearTimeout(vigia); traza('pagó'); exito(d.orderId); },
+    onError: e => {
+      clearTimeout(vigia); traza('error: ' + String(e?.message || e).slice(0, 80));
+      error(avisoTransferencia() ? 'El tiempo para pagar se venció.' : 'El pago venció o no se pudo completar. Si ya transferiste, no transfieras de nuevo: revisá tu correo o Mis entradas.');
+      reactivar(); refrescar();
+    },
+    onCancel: () => { clearTimeout(vigia); traza('cerró la pantalla'); avisoTransferencia(); reactivar(); },
+    onWalletOpen: w => traza(`Mercado Pago: ${w?.opened === false ? 'no abrió' : 'abrió'} (${[w?.browser, w?.os].filter(Boolean).join(', ')})`),
+    theme: { '--chytapay-primary': getComputedStyle(document.documentElement).getPropertyValue('--oro').trim() || '#f4c25b' },
+  });
+}
+function refrescar() {
+  fetch('/api/config').then(r => r.json()).then(c => { CFG = c; const t = tipo; pintarTipos(); if (t && CFG.tipos[t].estado !== 'agotado') { tipo = t; document.querySelector(`input[value=${t}]`).checked = true; } actualizar(); }).catch(() => {});
+}
+
 $('#compra').addEventListener('submit', async ev => {
-  ev.preventDefault(); error('');
-  const datos = { tipo, cantidad: cant, nombre: $('#nombre').value.trim(), email: $('#email').value.trim(), dni: $('#dni').value.trim() };
+  ev.preventDefault(); error(''); $('#ya-transferi').hidden = true;
+  const datos = { tipo, cantidad: cant, nombre: $('#nombre').value.trim(), email: $('#email').value.trim(), dni: $('#dni').value.trim(), medio: MEDIO };
   if (!tipo) return error('Elegí la noche o el abono.');
   if (datos.nombre.length < 3) { $('#nombre').focus(); return error('Falta tu nombre y apellido.'); }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email)) { $('#email').focus(); return error('Revisá el email: ahí te llegan las entradas.'); }
   if (datos.dni.length < 7) { $('#dni').focus(); return error('Revisá el DNI (solo números).'); }
-  const b = $('#pagar'), texto = b.textContent;
+  const b = $('#pagar');
   b.disabled = true; b.textContent = 'Preparando el pago…';
   try {
     const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'No se pudo iniciar la compra.');
+    if (d.pago) {
+      // Chytapay: la pantalla de pago se abre acá mismo (CVU para transferir).
+      if (d.orderId !== ORDEN) CVU_DADO = false;   // si retoma la misma compra, el CVU es el mismo
+      soltarRepetidas(); ORDEN = d.orderId; PASOS = 0; REPE.clave = '';
+      traza(d.retomada ? `compra retomada (quedan ${d.pago.minutos} min)` : 'compra creada');
+      b.textContent = 'Abriendo el pago…';
+      await abrirPago(d);
+      return;
+    }
     // ePagos no abre con un enlace: hay que enviarle un formulario.
     const f = document.createElement('form'); f.method = 'POST'; f.action = d.checkout.url;
     Object.entries(d.checkout.campos).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); });
     document.body.appendChild(f); f.submit();
   } catch (e) {
-    error(e.message); b.disabled = false; b.textContent = texto;
-    fetch('/api/config').then(r => r.json()).then(c => { CFG = c; const t = tipo; pintarTipos(); if (t && CFG.tipos[t].estado !== 'agotado') { tipo = t; document.querySelector(`input[value=${t}]`).checked = true; } actualizar(); }).catch(() => {});
+    error(e.message); reactivar(); refrescar();
   }
 });
 
 fetch('/api/config').then(r => r.json()).then(c => {
   CFG = c;
   if (!c.ventaAbierta) { $('#compra').style.display = 'none'; $('#cerrada').style.display = 'block'; return; }
-  if (c.sandbox) $('#sandbox').hidden = false;
   if (c.logosPago) { $('#logos').src = c.logosPago; $('#logos').hidden = false; $('#logos').onerror = () => { $('#logos').hidden = true; }; }
+  // Con Chytapay conectado se elige el medio, y arranca marcada la transferencia (anda desde el mismo celular).
+  if (c.medios?.chytapay) {
+    $('#medios-elegir').hidden = false;
+    MEDIO = 'chytapay'; document.querySelector('input[name=medio][value=chytapay]').checked = true;
+    if (EN_APP) $('#en-app').hidden = false;
+  }
+  pintarMedio();
   pintarTipos(); actualizar();
 }).catch(() => error('No pudimos cargar los precios. Revisá tu conexión y recargá la página.'));
 </script>

@@ -152,9 +152,22 @@ tr.click{cursor:pointer;} tr.click:hover{background:rgba(244,194,91,.07);}
     <div class="vista" id="t-herramientas">
       <section class="tarjeta" style="margin-top:0;">
         <p class="paso">Cobro del organizador</p>
-        <p class="ayuda">Cuándo deposita ePagos y cuánto le llega al organizador, día por día.</p>
+        <p class="ayuda">Cuándo deposita ePagos y cuánto le llega al organizador, día por día. Lo cobrado por Chytapay entra en el momento.</p>
         <button class="chico oro" onclick="verAcreditacion()" style="margin-top:10px;">Ver calendario</button>
         <button class="chico" onclick="exportar()" style="margin-top:10px;">Descargar todas las ventas (CSV)</button>
+      </section>
+      <!-- Chytapay (31/12/2026): la cuenta del organizador se conecta con un enlace que genera el admin -->
+      <section class="tarjeta solo-admin" id="caja-chytapay">
+        <p class="paso">Cobro por transferencia: Chytapay</p>
+        <div id="cy-estado" class="ayuda">…</div>
+        <button class="chico oro" onclick="conectarChytapay()" style="margin-top:10px;" id="cy-boton">Generar enlace para conectar la cuenta del organizador</button>
+        <div id="cy-enlace"></div>
+      </section>
+      <section class="tarjeta" id="caja-sin-imputar" hidden>
+        <div class="fila" style="justify-content:space-between;"><p class="paso" style="margin:0;">Transferencias sin asignar</p><button class="chico" onclick="cargarSinImputar()">Actualizar</button></div>
+        <p class="ayuda">Plata que entró a la cuenta de Chytapay y no se pudo asignar sola a una compra (transfirió otra persona, transfirió tarde o dos veces).
+          Se asigna desde la cuenta de Chytapay a la compra que corresponde, y ahí se emiten las entradas solas.</p>
+        <div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién transfirió</th><th class="n">Monto</th><th>Motivo</th><th>Compra</th><th></th></tr></thead><tbody id="si-filas"></tbody></table></div>
       </section>
       <section class="tarjeta solo-admin">
         <p class="paso">Cortesía</p>
@@ -222,7 +235,7 @@ $('#f-login').addEventListener('submit', async ev => {
     if (!r.ok) throw new Error(d.error || 'No se pudo ingresar');
     S = d; localStorage.setItem('fa_sesion', JSON.stringify(d));
     if (d.noche && !NOCHE) elegirNoche(d.noche);
-    armar();
+    armar(); avisoChytapay();
   } catch (x) { e.textContent = x.message; e.style.display = 'block'; }
 });
 function salir() { localStorage.removeItem('fa_sesion'); S = null; cerrarCamara(); location.reload(); }
@@ -258,6 +271,7 @@ function abrir(t) {
   if (t === 'resumen') cargarResumen();
   if (t === 'ventas' && VE_TODO() && !$('#buscar').value) cargarResumen();
   if (t === 'punto') cargarMisVentas();
+  if (t === 'herramientas') { if (ES_ADMIN()) estadoChytapay(); if (CFG?.medios?.chytapay || ES_ADMIN()) cargarSinImputar(); }
 }
 
 // ── Resumen ──
@@ -277,6 +291,8 @@ async function cargarResumen() {
       [d.porTipo.sab + ' · ' + d.porTipo.dom + ' · ' + d.porTipo.abono, 'Sábado · domingo · abonos'], [d.ordenes, 'Compras'],
       // Las cortesías solo las ve el admin (el servidor no se las manda a nadie más)
       ...(d.cortesias != null ? [[d.cortesias, 'Cortesías']] : []), [d.pendientes, 'Compras sin pagar'], [d.visitas.hoy + ' / ' + d.visitas.total, 'Visitas hoy / total'],
+      // Chytapay: plata que entró y no se asignó sola a una compra (se resuelve en Herramientas / Cobro y planilla)
+      ...(d.sinImputar ? [[d.sinImputar, 'Transferencias sin asignar (ver en ' + (ES_ADMIN() ? 'Herramientas' : 'Cobro y planilla') + ')']] : []),
       // Parte del socio (solo la ven él y el admin): entradas vendidas × su parte por entrada
       ...(d.socio ? [[pesos(d.socio.total), `Para ${esc(d.socio.nombre)} (${d.socio.entradas.toLocaleString('es-AR')} × ${pesos(d.socio.porEntrada)})`]] : []),
     ].map(([b, s]) => `<div class="cifra"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -292,7 +308,7 @@ function pintarVentas(lista, titulo) {
   window._lista = lista;
   $('#v-filas').innerHTML = lista.map((o, i) => `<tr class="click" onclick="verOrden(${i})">
     <td>${fecha(o.fecha)}</td><td>${etq(o.tipo)}</td><td>${esc(o.nombre)}${o.estado === 'reversada' ? ' <span class="etq" style="background:#7f1d1d">devuelta</span>' : ''}</td><td>${esc(o.dni || '')}</td>
-    <td class="n">${o.cantidad}</td><td class="n">${pesos(o.total)}</td><td>${esc(o.metodo === 'punto' ? 'punto: ' + o.vendedor : o.metodo === 'cortesia' ? 'cortesía' : o.medioPago || '')}</td>
+    <td class="n">${o.cantidad}</td><td class="n">${pesos(o.total)}</td><td>${esc(o.metodo === 'punto' ? 'punto: ' + o.vendedor : o.metodo === 'cortesia' ? 'cortesía' : o.metodo === 'chytapay' ? 'transf. Chytapay' : o.medioPago || '')}</td>
     <td>${o.tipo !== 'dom' ? `S ${o.ingresoSab}/${o.cantidad}` : ''} ${o.tipo !== 'sab' ? `D ${o.ingresoDom}/${o.cantidad}` : ''}</td></tr>`).join('')
     || '<tr><td colspan="8" class="ayuda">Sin resultados.</td></tr>';
 }
@@ -310,7 +326,7 @@ async function verOrden(i) {
   try {
     const d = await api('/api/admin/orden/' + encodeURIComponent(o.id) + '/qrs');
     $('#mq-tit').textContent = `${d.tipoNombre} · ${d.cantidad}`;
-    $('#mq-sub').textContent = `${d.nombre} · ${d.email} · DNI ${d.dni || '—'}`;
+    $('#mq-sub').textContent = `${d.nombre} · ${d.email} · DNI ${d.dni || '—'}${o.pagador ? ` · transfirió: ${o.pagador}` : ''}`;
     $('#mq-qrs').innerHTML = d.qrs.map(q => `<div class="qr-mini"><img src="${q.url}" alt="">${q.indice} de ${d.cantidad}${q.usadoSab ? ' · entró S' : ''}${q.usadoDom ? ' · entró D' : ''}</div>`).join('');
     $('#mq-ingreso').hidden = S.rol === 'venta';
     $('#mq-email').value = d.email; $('#mq-msg').innerHTML = ''; $('#mq-ing-msg').innerHTML = '';
@@ -410,6 +426,60 @@ async function repescar() {
   catch (x) { alert(x.message); }
 }
 
+// ── Chytapay (31/12/2026): conexión de la cuenta del organizador y transferencias sin asignar ──
+async function estadoChytapay() {
+  try {
+    const d = await api('/api/admin/chytapay');
+    const v = d.vinculo;
+    const modo = d.produccion ? 'producción' : 'PRUEBA (sandbox)';
+    let html = !d.configurado ? '<span class="err-msg">Faltan los datos de Chytapay en el servidor (CHYTAPAY_*): la compra ofrece solo ePagos.</span>'
+      : v ? `Conectada (${modo}): <b>${esc(v.nombre)}</b>${v.fantasia && v.fantasia !== v.nombre ? ` · ${esc(v.fantasia)}` : ''} · CUIT ${esc(v.cuit || '—')} · desde ${fecha(v.conectadoEn)}`
+      : `Configurado (${modo}), <b>sin cuenta conectada</b>: la compra ofrece solo ePagos hasta que el organizador conecte la suya.`;
+    if (d.apagado) html += '<br><span class="err-msg">Apagado con CHYTAPAY_VENTA=false: no aparece en la compra.</span>';
+    else if (d.configurado) html += `<br>En la compra: <b>${d.enLaCompra ? 'se ofrece la transferencia' : 'todavía no'}</b>.`;
+    if (d.sede) html += `<br>Sede del festival en Chytapay: <b>${esc(d.sede)}</b>${v ? ' · <a href="#" onclick="asignarSede();return false;">volver a asignar la cuenta a esta sede</a>' : ''}`;
+    html += `<br>Distribución para el calendario de cobro: ${String(d.distribucionPct).replace('.', ',')} % (tiene que coincidir con la del Portal de Chytapay).`;
+    $('#cy-estado').innerHTML = html;
+    $('#cy-boton').textContent = v ? 'Volver a conectar (otra cuenta o la misma)' : 'Generar enlace para conectar la cuenta del organizador';
+    $('#cy-boton').hidden = !d.configurado;
+  } catch (x) { $('#cy-estado').textContent = x.message; }
+}
+async function conectarChytapay() {
+  try {
+    const d = await api('/api/admin/chytapay/conectar', { method: 'POST' });
+    $('#cy-enlace').innerHTML = `<p class="ayuda" style="margin-top:10px;">Mandáselo al titular de la cuenta por WhatsApp (o abrilo con él al lado). Entra con <b>su</b> usuario de Chytapay, ve la comisión y autoriza. Sirve durante ${d.horas / 24} días, aunque se actualice el sistema.</p>
+      <div class="fila" style="margin-top:6px;"><input id="cy-url" readonly value="${esc(d.url)}"><button class="chico" onclick="navigator.clipboard.writeText($('#cy-url').value).then(() => this.textContent = 'Copiado')">Copiar</button></div>`;
+  } catch (x) { alert(x.message); }
+}
+async function asignarSede() {
+  try { const d = await api('/api/admin/chytapay/sede', { method: 'POST' }); alert(`Listo: la cuenta quedó en la sede "${d.sede}".`); }
+  catch (x) { alert(x.message); }
+}
+function avisoChytapay() {
+  const q = new URLSearchParams(location.search), r = q.get('chytapay'), sede = q.get('sede');
+  if (!r) return;
+  history.replaceState(null, '', location.pathname);
+  let msg = { ok: 'Listo: la cuenta de Chytapay del organizador quedó conectada. Desde ahora la compra ofrece pagar por transferencia.',
+    error: 'No se pudo conectar la cuenta de Chytapay. Probá de nuevo.', vencido: 'El enlace venció (dura 3 días). Generá uno nuevo.',
+    cancelado: 'Se canceló la conexión con Chytapay.' }[r];
+  if (r === 'ok' && sede === 'error') msg += '\n\nOjo: no se pudo asignar la sede del festival. Revisá que exista en el Portal de Chytapay y tocá "volver a asignar" en Herramientas.';
+  if (msg) alert(msg);
+}
+const MOTIVO = { expired: 'Llegó después de vencer la compra', already_paid: 'La compra ya estaba pagada (pagó dos veces)', canceled: 'La compra estaba cancelada',
+  no_cuil_match: 'Transfirió otra persona (no coincide el DNI)', no_pending: 'No había una compra esperando', ambiguous: 'Coincide con más de una compra' };
+async function cargarSinImputar() {
+  try {
+    const d = await api('/api/admin/sin-imputar');
+    $('#caja-sin-imputar').hidden = !d.pagos.length && !ES_ADMIN();
+    $('#si-filas').innerHTML = d.pagos.map(p => `<tr><td>${fecha(p.fecha)}</td><td>${esc(p.pagador || '—')}</td><td class="n">${pesos(p.monto)}</td>
+      <td>${esc(MOTIVO[p.motivo] || p.motivo)}${p.emitida && !p.resuelto ? '<br><small>Las entradas ya salieron solas (mismo DNI y monto). Asignala en Chytapay para que se registre: no se emite dos veces.</small>' : ''}</td>
+      <td>${p.orden ? esc(p.orden.slice(-8)) : '—'}</td>
+      <td>${p.resuelto ? '<span class="ok-msg">resuelta</span>' : ES_ADMIN() ? `<button class="chico" onclick="resolver(${p.id})">Marcar resuelta</button>` : ''}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="ayuda">No hay transferencias sin asignar.</td></tr>';
+  } catch (x) { /* sin Chytapay no hay nada que mostrar */ }
+}
+async function resolver(id) { try { await api(`/api/admin/sin-imputar/${id}/resuelto`, { method: 'POST' }); cargarSinImputar(); } catch (x) { alert(x.message); } }
+
 // ── Puerta ──
 function elegirNoche(n) { NOCHE = n; localStorage.setItem('fa_noche', n); $$('.selector-noche [data-noche]').forEach(b => b.classList.toggle('activa', b.dataset.noche === n)); }
 $$('.selector-noche [data-noche]').forEach(b => b.onclick = () => elegirNoche(b.dataset.noche));
@@ -470,7 +540,8 @@ function sonar(tipo) {
 function probarSonido() { sonar('ok'); setTimeout(() => sonar('usado'), 900); setTimeout(() => sonar('error'), 1800); }
 
 // Arranque
-if (S?.token) armar(); else $('#v-login').hidden = false;
+// La vuelta de la conexión de Chytapay llega con ?chytapay=ok|error|vencido: se avisa después de entrar.
+if (S?.token) { armar(); avisoChytapay(); } else $('#v-login').hidden = false;
 </script>
 </body>
 </html>

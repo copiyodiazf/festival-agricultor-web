@@ -708,7 +708,7 @@ footer{background:#04060f;padding:56px 0 calc(110px + env(safe-area-inset-bottom
     <ol class="como-compras">
       <li class="revelar"><h3>Elegís</h3><p>La noche del sábado, la del domingo o el abono para las dos.</p></li>
       <li class="revelar" style="--d:90ms"><h3>Pagás online</h3><p>Sin efectivo y desde tu casa.</p>
-        <div class="medios"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Débito</span><span>Crédito</span></div></li>
+        <div class="medios" id="medios-portada"><span>QR (Mercado Pago, MODO, tu banco)</span><span>Débito</span><span>Crédito</span></div></li>
       <li class="revelar" style="--d:180ms"><h3>Te llega el QR</h3><p>Al correo, en el momento. En la puerta lo mostrás desde el celular: no hace falta imprimirlo.</p></li>
     </ol>
 
@@ -1219,7 +1219,9 @@ function pintarPreguntas() {
     ['¿Cómo me llega la entrada?', 'Al correo que pongas al comprar, con un código QR. En la puerta lo mostrás desde el celular: no hace falta imprimirlo.'],
     ['¿Hay abono para las dos noches?', `Sí: vale para el sábado y el domingo${abono}, y sale menos que dos entradas sueltas.`],
     // El QR de pago se muestra en la pantalla donde se compra: hace falta otro dispositivo para escanearlo (José, 29/12/2026).
-    ['¿Con qué puedo pagar?', 'Online, con QR o con tarjeta de débito o crédito. El QR se escanea con la app de Mercado Pago, MODO, Cuenta DNI o tu banco, y necesitás otro dispositivo: aparece en la pantalla donde comprás y un celular no puede escanear su propia pantalla. Si vas a pagar con la billetera de tu celular, hacé la compra desde una computadora, una tablet u otro teléfono. Si preferís pagar en efectivo, vas a poder hacerlo en los puntos de venta físicos, que se anuncian con la apertura de la venta.'],
+    // Con la cuenta de Chytapay conectada (/api/config → medios.chytapay) se suma la transferencia, que se hace en el mismo celular.
+    FESTIVAL.transferencia && ['¿Con qué puedo pagar?', 'Online, por transferencia desde la app de tu banco o tu billetera (Mercado Pago, Cuenta DNI, Ualá, MODO o cualquier banco): te damos un número de cuenta y se hace todo en el mismo celular. Transferí desde una cuenta a tu nombre. También podés pagar con QR o tarjeta por ePagos; ese QR aparece en la pantalla donde comprás, así que para escanearlo necesitás otro dispositivo. Si preferís pagar en efectivo, vas a poder hacerlo en los puntos de venta físicos, que se anuncian con la apertura de la venta.'],
+    !FESTIVAL.transferencia && ['¿Con qué puedo pagar?', 'Online, con QR o con tarjeta de débito o crédito. El QR se escanea con la app de Mercado Pago, MODO, Cuenta DNI o tu banco, y necesitás otro dispositivo: aparece en la pantalla donde comprás y un celular no puede escanear su propia pantalla. Si vas a pagar con la billetera de tu celular, hacé la compra desde una computadora, una tablet u otro teléfono. Si preferís pagar en efectivo, vas a poder hacerlo en los puntos de venta físicos, que se anuncian con la apertura de la venta.'],
     ['¿Puedo comprar para otras personas?', 'Sí. Cada entrada tiene su propio QR, así que podés reenviárselas a quienes vienen con vos.'],
     FESTIVAL.menoresGratisHasta && ['¿Los menores pagan?', `Los menores de ${FESTIVAL.menoresGratisHasta} años entran gratis.`],
     FESTIVAL.puertas && ['¿A qué hora abren las puertas?', `Las dos noches, a las ${FESTIVAL.puertas}.`],
@@ -1242,6 +1244,10 @@ pintarPreguntas();
     FESTIVAL.noches.forEach(n => { if (cfg.tipos[n.id]) n.precio = cfg.tipos[n.id].final; });
     if (cfg.tipos.abono) FESTIVAL.abono.precio = cfg.tipos.abono.final;
     FESTIVAL.estado = Object.fromEntries(Object.entries(cfg.tipos).map(([k, t]) => [k, t.estado]));
+    if (cfg.medios && cfg.medios.chytapay) {
+      FESTIVAL.transferencia = true;
+      $('#medios-portada').insertAdjacentHTML('afterbegin', '<span>Transferencia desde el celu</span>');
+    }
     pintarVenta(); pintarBoletos(); pintarPreguntas();
     $$('#boletos .revelar, #preguntas-lista .revelar').forEach(e => e.classList.add('visible'));
   }).catch(() => {});
