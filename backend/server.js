@@ -97,8 +97,9 @@ const VENTA_ABIERTA = String(process.env.VENTA_ABIERTA || 'true') !== 'false'
 const REPARTO_ORGANIZADOR = numEnv('REPARTO_ORGANIZADOR', 0.925)
 // Chytapay: la parte de José la separa Chytapay en cada pago (Portal → Distribución, sobre el total) y su
 // comisión (0,8 % + IVA = 0,968 %) la paga la cuenta que recibe. Acá solo sirve para el calendario de cobro:
-// con 8,12 % al organizador le quedan $30.000 limpios de cada $33.000 (como en las galas con el 10 % encima).
-const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 8.12)
+// José, 31/12/2026: al organizador le llegan $30.000 + 1 % = $30.300 limpios de cada $33.000 y el resto es de José
+// (la comisión de Chytapay sale de su parte). 7,21 % → organizador $30.301,26, José $2.379,30, Chytapay $319,44.
+const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 7.21)
 const CHYTAPAY_COMISION = 0.00968
 const REPARTO_ORGANIZADOR_CHYTAPAY = 1 - CHYTAPAY_DISTRIBUCION_PCT / 100 - CHYTAPAY_COMISION
 // CHYTAPAY_VENTA=false lo saca de la compra aunque la cuenta esté conectada (llave para apagarlo sin deploy de código).
