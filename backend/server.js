@@ -108,12 +108,15 @@ const PARTE_SOCIO = numEnv('PARTE_SOCIO', 550)
 // Quiénes ven el panel de la organización (resumen, ventas, calendario, planilla)
 const ORGANIZACION = ['admin', 'organizador', 'socio']
 const veParteSocio = rol => rol === 'socio' || rol === 'admin'
-// Las cortesías salen por un solo canal: SOLO el admin (José) las ve en el panel (José, 19/11/2026).
-// La organización (Aníbal, Javi, Silvina), Walter, la puerta y los puntos no las ven en ningún lado:
-// ni en el resumen, ni en las ventas, el buscador, el detalle de una compra o la planilla.
-// Igual ocupan lugar y su QR pasa en la puerta como cualquier entrada.
-const veCortesias = rol => rol === 'admin'
-const sinCortesias = rol => veCortesias(rol) ? {} : { metodo: { [Op.notIn]: [...NO_VENTA, 'cortesia'] } }
+// Las cortesías salen por un solo canal: SOLO el usuario de José las emite y las ve (José, 19/11/2026; y el 31/12:
+// "solo pueden verse y hacer mención en mi usuario y contraseña y en ninguna más"). No alcanza con ser admin:
+// cualquier otro usuario, admin incluido, no las ve en ningún lado (resumen, ventas, buscador, detalle de una compra,
+// planilla) ni las puede emitir. Igual ocupan lugar y su QR pasa en la puerta como cualquier entrada.
+// USUARIO_JOSE (en Render, no en el código: el código se publica): sin esa variable nadie ve cortesías.
+const USUARIO_JOSE = String(process.env.USUARIO_JOSE || '').trim().toLowerCase()
+const esJose = u => Boolean(USUARIO_JOSE) && u?.rol === 'admin' && String(u.usuario || '').toLowerCase() === USUARIO_JOSE
+const veCortesias = u => esJose(u)
+const sinCortesias = u => veCortesias(u) ? {} : { metodo: { [Op.notIn]: [...NO_VENTA, 'cortesia'] } }
 
 // ───── Datos del evento (mails, ePagos y /health) ─────
 const EVENTO_NOMBRE = process.env.EVENTO_NOMBRE || '1er Festival del Agricultor'
@@ -1014,8 +1017,10 @@ app.post('/api/admin/login', rateLimit({ windowMs: 60000, max: 10, msg: 'Demasia
     if (!usuario || !password) return res.status(400).json({ error: 'Faltan usuario y clave' })
     const u = await Usuario.findOne({ where: { usuario: String(usuario).trim().toLowerCase() } })
     if (!u || !verifyPassword(password, u.salt, u.hash)) return res.status(401).json({ error: 'Usuario o clave incorrectos' })
-    if (u.activo === false) return res.status(403).json({ error: 'Este acceso está deshabilitado' })
-    res.json({ token: firmarToken({ usuario: u.usuario, rol: u.rol }), rol: u.rol, usuario: u.usuario, nombre: u.nombre, noche: nocheActual() })
+    if (!Number(u.activo)) return res.status(403).json({ error: 'Este acceso está deshabilitado' })
+    // cortesias: el panel muestra la herramienta solo al usuario de José (el servidor igual lo controla en cada consulta)
+    res.json({ token: firmarToken({ usuario: u.usuario, rol: u.rol }), rol: u.rol, usuario: u.usuario, nombre: u.nombre, noche: nocheActual(),
+      cortesias: veCortesias(u) })
   } catch (e) {
     console.error('❌ Error en login:', e?.message || e)
     res.status(500).json({ error: 'Error al iniciar sesión' })
@@ -1070,7 +1075,7 @@ app.get('/api/admin/resumen', requireAuth(ORGANIZACION), async (req, res) => {
       attributes: ['vendedor', [fn('COUNT', col('id')), 'operaciones'], [fn('SUM', col('cantidad')), 'entradas'], [fn('SUM', col('subtotal')), 'subtotal'], [fn('SUM', col('cargo')), 'cargo'], [fn('SUM', col('total')), 'total']] })
     // Las cortesías solo las ve el admin: para los demás no existen (tampoco en "ingresaron" ni en los libres,
     // que dejarían deducirlas).
-    const admin = veCortesias(req.usuario.rol)
+    const admin = veCortesias(req.usuario)
     const cortesias = admin ? await Orden.sum('cantidad', { where: { estado: 'pagada', metodo: 'cortesia' } }) || 0 : 0
     const ocultas = admin ? [] : (await Orden.findAll({ where: { metodo: 'cortesia' }, attributes: ['id'], raw: true })).map(o => o.id)
     const sinOcultas = ocultas.length ? { orden_id: { [Op.notIn]: ocultas } } : {}
@@ -1078,7 +1083,7 @@ app.get('/api/admin/resumen', requireAuth(ORGANIZACION), async (req, res) => {
     const sinImputar = chytapayConfigurado() ? await SinImputar.count({ where: { resuelto: false, emitida: false } }) : 0
     const ingresos = { sab: await Entrada.count({ where: { usadoSab: true, ...sinOcultas } }), dom: await Entrada.count({ where: { usadoDom: true, ...sinOcultas } }) }
     const inicioHoy = comienzoDelDiaArgentino()
-    const ultimas = await Orden.findAll({ where: { estado: 'pagada', metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario.rol) }, order: [['updatedAt', 'DESC']], limit: 200 })
+    const ultimas = await Orden.findAll({ where: { estado: 'pagada', metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario) }, order: [['updatedAt', 'DESC']], limit: 200 })
     const ing = await ingresosDe(ultimas.map(o => o.id))
     const noche = k => {
       const { cortesias: c, libres, ...n } = oc[k]
@@ -1089,8 +1094,14 @@ app.get('/api/admin/resumen', requireAuth(ORGANIZACION), async (req, res) => {
       porTipo: oc.porTipo, ...(admin ? { cortesias } : {}), pendientes, sinImputar,
       ordenes: Number(totales?.ordenes || 0), entradas: Number(totales?.entradas || 0),
       recaudado: Number(totales?.recaudado || 0), cobrado: Number(totales?.cobrado || 0),
-      porMedio: porMedioFilas.map(f => ({ medio: f.metodo === 'chytapay' ? 'transferencia · Chytapay' : `${f.medioPago || 'sin identificar'} · ePagos`,
-        operaciones: Number(f.operaciones), entradas: Number(f.entradas), importe: Number(f.importe) })),
+      // Una fila por medio: las de Chytapay se juntan (unas traen medioPago y otras no, y salían dos filas iguales)
+      porMedio: [...porMedioFilas.reduce((m, f) => {
+        const medio = f.metodo === 'chytapay' ? 'transferencia · Chytapay' : `${f.medioPago || 'sin identificar'} · ePagos`
+        const x = m.get(medio) || { medio, operaciones: 0, entradas: 0, importe: 0 }
+        x.operaciones += Number(f.operaciones); x.entradas += Number(f.entradas); x.importe += Number(f.importe)
+        return m.set(medio, x)
+      }, new Map()).values()],
+      porPlataforma: porPlataforma(porMedioFilas, esJose(req.usuario)),
       porPunto: porPuntoFilas.map(f => ({ vendedor: f.vendedor, operaciones: Number(f.operaciones), entradas: Number(f.entradas), subtotal: Number(f.subtotal), cargo: Number(f.cargo), total: Number(f.total) })),
       visitas: { total: await Visita.count(), unicas: await Visita.count({ col: 'ip', distinct: true }), hoy: await Visita.count({ where: { createdAt: { [Op.gte]: inicioHoy } } }) },
       nocheActual: nocheActual(), ventaAbierta: VENTA_ABIERTA, sandbox: EPAGOS_SANDBOX,
@@ -1110,7 +1121,7 @@ app.get('/api/admin/buscar', requireAuth(['admin', 'control', 'venta', 'organiza
     if (q.length < 3) return res.json({ ordenes: [] })
     const like = { [Op.like]: `%${q}%` }
     const donde = /^\d{6,9}$/.test(q) ? { dni: q } : { [Op.or]: [{ email: like }, { nombre: like }, { id: like }] }
-    const ordenes = await Orden.findAll({ where: { ...donde, estado: { [Op.in]: ['pagada', 'reversada'] }, metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario.rol) }, order: [['createdAt', 'DESC']], limit: 40 })
+    const ordenes = await Orden.findAll({ where: { ...donde, estado: { [Op.in]: ['pagada', 'reversada'] }, metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario) }, order: [['createdAt', 'DESC']], limit: 40 })
     const ing = await ingresosDe(ordenes.map(o => o.id))
     res.json({ ordenes: ordenes.map(o => filaOrden(o, ing)) })
   } catch (e) {
@@ -1122,7 +1133,7 @@ app.get('/api/admin/buscar', requireAuth(['admin', 'control', 'venta', 'organiza
 // Planilla con todas las ventas (solo admin)
 app.get('/api/admin/exportar', requireAuth(ORGANIZACION), async (req, res) => {
   try {
-    const ordenes = await Orden.findAll({ where: { estado: 'pagada', metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario.rol) }, order: [['pagadaEn', 'ASC']] })
+    const ordenes = await Orden.findAll({ where: { estado: 'pagada', metodo: { [Op.notIn]: NO_VENTA }, ...sinCortesias(req.usuario) }, order: [['pagadaEn', 'ASC']] })
     const ing = await ingresosDe(ordenes.map(o => o.id))
     const cols = ['id', 'fecha', 'tipo', 'cantidad', 'nombre', 'email', 'dni', 'metodo', 'vendedor', 'cobro', 'medioPago', 'pagador', 'subtotal', 'cargo', 'total', 'ingresoSab', 'ingresoDom']
     const celda = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -1141,6 +1152,36 @@ app.get('/api/admin/exportar', requireAuth(ORGANIZACION), async (req, res) => {
 // y la comisión de cada medio se descuenta en la misma proporción (rendición real de Bellatrix).
 const DEMORA_HABILES = { transferencia: 1, billetera: 1, debito: 5, credito: 18, efectivo: 5 }
 const COMISION = { transferencia: 0.00968, billetera: 0.00968, debito: 0.017545, credito: 0.03267, efectivo: 0.035695 }
+
+// Reparto estimado de una venta online (José, 31/12/2026: el panel separa la plata de ePagos y la de Chytapay).
+// - ePagos: el convenio da 92,5 % al organizador y 7,5 % a José; la comisión de cada medio se descuenta en la misma
+//   proporción y deposita en 1 a 18 días hábiles.
+// - Chytapay: acredita en el momento; el organizador se queda con el total menos la comisión de José (7,88 %), y el
+//   0,8 % + IVA de Chytapay lo paga cada uno al retirar (no se descuenta acá).
+function repartoOnline(metodo, medioPago, total) {
+  total = Number(total) || 0
+  if (metodo === 'chytapay') return { organizador: total * REPARTO_ORGANIZADOR_CHYTAPAY, jose: total * CHYTAPAY_DISTRIBUCION_PCT / 100 }
+  const tasa = COMISION[String(medioPago || 'transferencia').toLowerCase()] ?? COMISION.transferencia
+  return { organizador: total * REPARTO_ORGANIZADOR * (1 - tasa), jose: total * (1 - REPARTO_ORGANIZADOR) * (1 - tasa) }
+}
+// Lo cobrado online, por plataforma. La parte de José solo la ve José.
+const pct = n => `${Number(n.toFixed(2)).toLocaleString('es-AR')} %`
+function porPlataforma(filasPorMedio, conJose) {
+  const p = {
+    epagos: { id: 'epagos', nombre: 'ePagos',
+      detalle: `QR, débito y crédito · al organizador el ${pct(REPARTO_ORGANIZADOR * 100)}, ya sin la comisión de cada medio · deposita de 1 a 18 días hábiles`,
+      compras: 0, entradas: 0, cobrado: 0, organizador: 0, jose: 0 },
+    chytapay: { id: 'chytapay', nombre: 'Chytapay',
+      detalle: `Transferencia · al organizador el total menos el ${pct(CHYTAPAY_DISTRIBUCION_PCT)} · acredita en el momento · el 0,8 % + IVA de Chytapay se paga al retirar`,
+      compras: 0, entradas: 0, cobrado: 0, organizador: 0, jose: 0 },
+  }
+  for (const f of filasPorMedio) {
+    const x = p[f.metodo === 'chytapay' ? 'chytapay' : 'epagos'], r = repartoOnline(f.metodo, f.medioPago, f.importe)
+    x.compras += Number(f.operaciones); x.entradas += Number(f.entradas); x.cobrado += Number(f.importe)
+    x.organizador += r.organizador; x.jose += r.jose
+  }
+  return Object.values(p).map(({ jose, ...x }) => ({ ...x, organizador: num2(x.organizador), ...(conJose ? { jose: num2(jose) } : {}) }))
+}
 const FERIADOS = new Set([
   '2026-11-23', '2026-12-08', '2026-12-25', '2027-01-01',
   '2027-02-08', '2027-02-09', '2027-03-24', '2027-03-25', '2027-03-26', '2027-04-02',
@@ -1156,32 +1197,26 @@ app.get('/api/admin/acreditacion', requireAuth(ORGANIZACION), async (req, res) =
   try {
     const ordenes = await Orden.findAll({ where: { estado: 'pagada', metodo: { [Op.in]: ONLINE } }, order: [['pagadaEn', 'ASC']] })
     const porDia = new Map()
-    let organizador = 0
+    let organizador = 0, epagos = 0, chytapay = 0
     for (const o of ordenes) {
       const pagadaEl = fechaAR(o.pagadaEn || o.updatedAt)
-      let acredita, monto
-      if (o.metodo === 'chytapay') {
-        // Chytapay acredita en el momento en la cuenta del organizador, ya sin la parte de José (su 0,968 % se cobra al retirar).
-        acredita = pagadaEl
-        monto = Number(o.total) * REPARTO_ORGANIZADOR_CHYTAPAY
-      } else {
-        const medio = String(o.medioPago || 'transferencia').toLowerCase()
-        const tasa = COMISION[medio] ?? COMISION.transferencia
-        acredita = aISO(sumarHabiles(new Date(pagadaEl + 'T12:00:00Z'), DEMORA_HABILES[medio] ?? 1))
-        monto = Number(o.total) * REPARTO_ORGANIZADOR * (1 - tasa)
-      }
+      const medio = String(o.medioPago || 'transferencia').toLowerCase()
+      // Chytapay acredita en el momento en la cuenta del organizador; ePagos deposita a los días hábiles de cada medio.
+      const acredita = o.metodo === 'chytapay' ? pagadaEl : aISO(sumarHabiles(new Date(pagadaEl + 'T12:00:00Z'), DEMORA_HABILES[medio] ?? 1))
+      const monto = repartoOnline(o.metodo, o.medioPago, o.total).organizador
       organizador += monto
-      const d = porDia.get(acredita) || { fecha: acredita, compras: 0, entradas: 0, organizador: 0 }
-      d.compras++; d.entradas += o.cantidad; d.organizador += monto
+      if (o.metodo === 'chytapay') chytapay += monto; else epagos += monto
+      const d = porDia.get(acredita) || { fecha: acredita, compras: 0, entradas: 0, organizador: 0, epagos: 0, chytapay: 0 }
+      d.compras++; d.entradas += o.cantidad; d.organizador += monto; d[o.metodo === 'chytapay' ? 'chytapay' : 'epagos'] += monto
       porDia.set(acredita, d)
     }
     // El socio ve, día por día, su parte: las entradas que se acreditan ese día × PARTE_SOCIO
     const socio = veParteSocio(req.usuario.rol) ? await parteSocio(0) : null
     const dias = [...porDia.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
-      .map(d => ({ ...d, organizador: num2(d.organizador), ...(socio ? { socio: d.entradas * PARTE_SOCIO } : {}) }))
+      .map(d => ({ ...d, organizador: num2(d.organizador), epagos: num2(d.epagos), chytapay: num2(d.chytapay), ...(socio ? { socio: d.entradas * PARTE_SOCIO } : {}) }))
     res.json({
       dias,
-      totales: { compras: ordenes.length, organizador: num2(organizador),
+      totales: { compras: ordenes.length, organizador: num2(organizador), epagos: num2(epagos), chytapay: num2(chytapay),
         ...(socio ? { socio: dias.reduce((s, d) => s + d.socio, 0), socioNombre: socio.nombre, porEntrada: PARTE_SOCIO } : {}) },
       reglas: 'ePagos: QR y transferencia 1 día hábil · débito 5 días hábiles · crédito 18 días hábiles · Chytapay: en el momento',
     })
@@ -1206,8 +1241,9 @@ app.post('/api/admin/entrada-prueba', requireAuth(['admin']), async (req, res) =
   }
 })
 
-// CORTESÍA (solo admin): QR real que se manda por mail. Ocupa lugar pero no es venta.
+// CORTESÍA (solo el usuario de José): QR real que se manda por mail. Ocupa lugar pero no es venta.
 app.post('/api/admin/entrada-cortesia', requireAuth(['admin']), async (req, res) => {
+  if (!veCortesias(req.usuario)) return res.status(403).json({ error: 'Sin permiso' })
   try {
     const nombre = String(req.body?.nombre || '').trim() || 'Invitación'
     const email = String(req.body?.email || '').trim().toLowerCase()
@@ -1268,7 +1304,7 @@ app.get('/api/admin/mis-ventas', requireAuth(['venta', 'admin']), async (req, re
 app.get('/api/admin/orden/:id/qrs', requireAuth(['admin', 'control', 'venta', 'organizador', 'socio']), async (req, res) => {
   try {
     const orden = await Orden.findByPk(req.params.id)
-    if (!orden || (orden.metodo === 'cortesia' && !veCortesias(req.usuario.rol))) return res.status(404).json({ error: 'Orden no encontrada' })
+    if (!orden || (orden.metodo === 'cortesia' && !veCortesias(req.usuario))) return res.status(404).json({ error: 'Orden no encontrada' })
     if (req.usuario.rol === 'venta' && orden.vendedor !== req.usuario.usuario) return res.status(403).json({ error: 'Sin permiso' })
     const entradas = await Entrada.findAll({ where: { orden_id: orden.id }, order: [['indice', 'ASC']] })
     res.json({ ok: true, nombre: orden.nombre, email: orden.email, dni: orden.dni, tipo: orden.tipo, tipoNombre: TIPOS[orden.tipo].nombre, cantidad: orden.cantidad,
@@ -1305,7 +1341,7 @@ app.post('/api/admin/orden/:id/ingresar', requireAuth(['admin', 'control', 'orga
     const noche = NOCHES[req.body?.noche] ? req.body.noche : nocheActual()
     if (!noche) return res.status(400).json({ error: 'Elegí qué noche estás controlando' })
     const orden = await Orden.findByPk(req.params.id)
-    if (!orden || (orden.metodo === 'cortesia' && !veCortesias(req.usuario.rol))) return res.status(404).json({ error: 'Orden no encontrada' })
+    if (!orden || (orden.metodo === 'cortesia' && !veCortesias(req.usuario))) return res.status(404).json({ error: 'Orden no encontrada' })
     if (orden.estado !== 'pagada') return res.status(400).json({ error: 'La orden no está pagada' })
     if (!TIPOS[orden.tipo].noches.includes(noche)) return res.status(400).json({ error: `Son entradas del ${TIPOS[orden.tipo].corto}: hoy no valen` })
     const campo = noche === 'sab' ? 'usadoSab' : 'usadoDom'
@@ -1464,6 +1500,7 @@ app.listen(PORT, () => {
     ? `💸 Chytapay [${chytapayEsProduccion() ? 'PRODUCCIÓN' : clavePublicable() === 'simulado' ? 'SIMULADO' : 'sandbox'}]${sedeConfigurada() ? ` · sede ${sedeConfigurada()}` : ''}${CHYTAPAY_APAGADO ? ' · APAGADO (CHYTAPAY_VENTA=false)' : ' · se ofrece con la cuenta del organizador conectada'}`
     : '💸 Chytapay sin configurar (CHYTAPAY_*): la compra ofrece solo ePagos')
   console.log(`🎟️ Noche ${pesos(PRECIO_NOCHE)} · abono ${pesos(PRECIO_ABONO)} · cupo ${CUPO_NOCHE} por noche · venta ${VENTA_ABIERTA ? 'ABIERTA' : 'cerrada'}`)
+  console.log(USUARIO_JOSE ? '🎁 Cortesías: solo el usuario de USUARIO_JOSE' : '⚠️ Falta USUARIO_JOSE: nadie puede ver ni emitir cortesías')
 })
 
 // ═══════════════════════════════════════════════════════════════

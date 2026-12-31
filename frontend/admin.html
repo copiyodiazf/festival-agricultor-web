@@ -93,6 +93,10 @@ tr.click{cursor:pointer;} tr.click:hover{background:rgba(244,194,91,.07);}
       </div>
       <div class="noches" id="r-noches" style="margin-top:10px;"></div>
       <div class="cifras" id="r-cifras"></div>
+      <!-- Plata online separada por plataforma (José, 31/12/2026): qué fue a ePagos y qué a Chytapay -->
+      <h3 class="paso" style="margin-top:20px;">Por plataforma de cobro (online)</h3>
+      <div class="tabla"><table><thead id="r-plat-cab"></thead><tbody id="r-plat"></tbody></table></div>
+      <p class="ayuda" id="r-plat-nota" style="margin-top:6px;"></p>
       <h3 class="paso" style="margin-top:20px;">Por medio de pago (online)</h3>
       <div class="tabla"><table><thead><tr><th>Medio</th><th class="n">Compras</th><th class="n">Entradas</th><th class="n">Importe</th></tr></thead><tbody id="r-medios"></tbody></table></div>
       <h3 class="paso" style="margin-top:20px;">Puntos de venta</h3>
@@ -169,7 +173,7 @@ tr.click{cursor:pointer;} tr.click:hover{background:rgba(244,194,91,.07);}
           Se asigna desde la cuenta de Chytapay a la compra que corresponde, y ahí se emiten las entradas solas.</p>
         <div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién transfirió</th><th class="n">Monto</th><th>Motivo</th><th>Compra</th><th></th></tr></thead><tbody id="si-filas"></tbody></table></div>
       </section>
-      <section class="tarjeta solo-admin">
+      <section class="tarjeta solo-admin" id="caja-cortesia">
         <p class="paso">Cortesía</p>
         <p class="ayuda">Entrada sin cargo: ocupa lugar en el cupo y le llega al mail como cualquier otra.</p>
         <div class="selector-noche" id="c-tipos" style="flex-wrap:wrap;margin-top:10px;"></div>
@@ -257,6 +261,8 @@ function armar() {
   $('#rol-txt').textContent = { admin: 'Administración', control: 'Puerta', venta: 'Punto de venta', organizador: 'Organización', socio: 'Organización' }[S.rol];
   // Lo que hace solo el administrador: cortesías, entradas de prueba y revisar pendientes
   $$('.solo-admin').forEach(e => e.hidden = !ES_ADMIN());
+  // Cortesías: solo el usuario de José (el servidor lo avisa al ingresar y lo controla en cada consulta)
+  $('#caja-cortesia').hidden = !(ES_ADMIN() && S.cortesias !== false);
   // Reenviar a otro email: el admin, y el vendedor sus propias ventas
   $$('.puede-reenviar').forEach(e => e.hidden = !['admin', 'venta'].includes(S.rol));
   $('#tabs').innerHTML = PESTANAS[S.rol].map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('');
@@ -296,6 +302,15 @@ async function cargarResumen() {
       // Parte del socio (solo la ven él y el admin): entradas vendidas × su parte por entrada
       ...(d.socio ? [[pesos(d.socio.total), `Para ${esc(d.socio.nombre)} (${d.socio.entradas.toLocaleString('es-AR')} × ${pesos(d.socio.porEntrada)})`]] : []),
     ].map(([b, s]) => `<div class="cifra"><b>${b}</b><span>${s}</span></div>`).join('');
+    // Por plataforma: ePagos y Chytapay por separado, con el total. "Para vos" solo le llega a José.
+    const plat = d.porPlataforma || [], conJose = plat.some(p => p.jose != null);
+    $('#r-plat-cab').innerHTML = `<tr><th>Plataforma</th><th class="n">Compras</th><th class="n">Entradas</th><th class="n">Cobrado</th><th class="n">Le queda al organizador</th>${conJose ? '<th class="n">Para vos</th>' : ''}</tr>`;
+    const sumaP = k => plat.reduce((s, p) => s + Number(p[k] || 0), 0);
+    $('#r-plat').innerHTML = plat.map(p => `<tr><td style="white-space:normal;min-width:190px;max-width:320px;"><b>${esc(p.nombre)}</b><br><span class="ayuda">${esc(p.detalle)}</span></td><td class="n">${p.compras}</td><td class="n">${p.entradas}</td>
+      <td class="n">${pesos(p.cobrado)}</td><td class="n">${pesos(p.organizador)}</td>${conJose ? `<td class="n">${pesos(p.jose)}</td>` : ''}</tr>`).join('')
+      + `<tr><td><b>Total online</b></td><td class="n"><b>${sumaP('compras')}</b></td><td class="n"><b>${sumaP('entradas')}</b></td><td class="n"><b>${pesos(sumaP('cobrado'))}</b></td>
+      <td class="n"><b>${pesos(sumaP('organizador'))}</b></td>${conJose ? `<td class="n"><b>${pesos(sumaP('jose'))}</b></td>` : ''}</tr>`;
+    $('#r-plat-nota').textContent = 'Montos estimados, según lo que reparte cada plataforma.';
     $('#r-medios').innerHTML = d.porMedio.map(m => `<tr><td>${esc(m.medio)}</td><td class="n">${m.operaciones}</td><td class="n">${m.entradas}</td><td class="n">${pesos(m.importe)}</td></tr>`).join('') || '<tr><td colspan="4" class="ayuda">Todavía no hay ventas online.</td></tr>';
     $('#r-puntos').innerHTML = d.porPunto.map(p => `<tr><td>${esc(p.vendedor)}</td><td class="n">${p.operaciones}</td><td class="n">${p.entradas}</td><td class="n">${pesos(p.total)}</td><td class="n">${pesos(p.subtotal)}</td><td class="n">${pesos(p.cargo)}</td></tr>`).join('') || '<tr><td colspan="6" class="ayuda">Todavía no hay ventas en puntos.</td></tr>';
     ULTIMAS = d.ultimas;
@@ -398,10 +413,11 @@ async function verAcreditacion() {
   try {
     const d = await api('/api/admin/acreditacion');
     const socio = d.totales.socio != null;
-    $('#acred').innerHTML = `<p class="ayuda">${esc(d.reglas)}. Montos estimados con la comisión de cada medio.</p>
-      <div class="tabla"><table><thead><tr><th>Deposita</th><th class="n">Compras</th><th class="n">Entradas</th><th class="n">Organizador</th>${socio ? `<th class="n">${esc(d.totales.socioNombre)}</th>` : ''}</tr></thead><tbody>
-      ${d.dias.map(x => `<tr><td>${x.fecha.split('-').reverse().join('/')}</td><td class="n">${x.compras}</td><td class="n">${x.entradas}</td><td class="n">${pesos(x.organizador)}</td>${socio ? `<td class="n">${pesos(x.socio)}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${socio ? 5 : 4}" class="ayuda">Sin ventas online todavía.</td></tr>`}
-      </tbody></table></div><p style="margin-top:10px;">Total estimado para el organizador: <b>${pesos(d.totales.organizador)}</b></p>
+    // Cada día, lo que entra por ePagos y lo que entra por Chytapay (José, 31/12/2026)
+    $('#acred').innerHTML = `<p class="ayuda">${esc(d.reglas)}. Montos estimados con la comisión de cada medio; en Chytapay, el 0,8 % + IVA se descuenta al retirar.</p>
+      <div class="tabla"><table><thead><tr><th>Deposita</th><th class="n">Compras</th><th class="n">Entradas</th><th class="n">ePagos</th><th class="n">Chytapay</th><th class="n">Organizador</th>${socio ? `<th class="n">${esc(d.totales.socioNombre)}</th>` : ''}</tr></thead><tbody>
+      ${d.dias.map(x => `<tr><td>${x.fecha.split('-').reverse().join('/')}</td><td class="n">${x.compras}</td><td class="n">${x.entradas}</td><td class="n">${pesos(x.epagos)}</td><td class="n">${pesos(x.chytapay)}</td><td class="n">${pesos(x.organizador)}</td>${socio ? `<td class="n">${pesos(x.socio)}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${socio ? 7 : 6}" class="ayuda">Sin ventas online todavía.</td></tr>`}
+      </tbody></table></div><p style="margin-top:10px;">Total estimado para el organizador: <b>${pesos(d.totales.organizador)}</b> (ePagos ${pesos(d.totales.epagos)} · Chytapay ${pesos(d.totales.chytapay)})</p>
       ${socio ? `<p>Para ${esc(d.totales.socioNombre)} (entradas que se acreditan × ${pesos(d.totales.porEntrada)}): <b>${pesos(d.totales.socio)}</b></p>` : ''}`;
     $('#m-acred').classList.add('abierto');
   } catch (x) { alert(x.message); }
