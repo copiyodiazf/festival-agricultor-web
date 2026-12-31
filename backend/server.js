@@ -95,13 +95,12 @@ const VENTA_ABIERTA = String(process.env.VENTA_ABIERTA || 'true') !== 'false'
 // Solo para el calendario de cobro que ve el organizador (el reparto real lo hace ePagos).
 // 92,5 % según la adenda firmada; confirmado en la rendición de producción del 27/10 (7,5 % a 23497 = José).
 const REPARTO_ORGANIZADOR = numEnv('REPARTO_ORGANIZADOR', 0.925)
-// Chytapay: la parte de José la separa Chytapay en cada pago (Portal → Distribución, sobre el total) y su
-// comisión (0,8 % + IVA = 0,968 %) la paga la cuenta que recibe. Acá solo sirve para el calendario de cobro:
-// José, 31/12/2026: al organizador le llegan $30.000 + 1 % = $30.300 limpios de cada $33.000 y el resto es de José
-// (la comisión de Chytapay sale de su parte). 7,21 % → organizador $30.301,26, José $2.379,30, Chytapay $319,44.
-const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 7.21)
-const CHYTAPAY_COMISION = 0.00968
-const REPARTO_ORGANIZADOR_CHYTAPAY = 1 - CHYTAPAY_DISTRIBUCION_PCT / 100 - CHYTAPAY_COMISION
+// Chytapay (José, 31/12/2026): deposita los $33.000 enteros en la cuenta del organizador y le descuenta la comisión
+// de José (Portal → Comisión, sobre el total); tienen que quedarle $30.400 → 7,87 % (organizador $30.402,90, José
+// $2.597,10). El 0,8 % + IVA de Chytapay lo paga cada uno sobre lo suyo AL RETIRAR, así que el calendario de cobro
+// muestra lo que queda en la cuenta del organizador, sin ese descuento. Acá solo sirve para ese calendario.
+const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 7.87)
+const REPARTO_ORGANIZADOR_CHYTAPAY = 1 - CHYTAPAY_DISTRIBUCION_PCT / 100
 // CHYTAPAY_VENTA=false lo saca de la compra aunque la cuenta esté conectada (llave para apagarlo sin deploy de código).
 const CHYTAPAY_APAGADO = String(process.env.CHYTAPAY_VENTA || '').trim().toLowerCase() === 'false'
 // Lo que le corresponde al socio de José (Walter) por cada entrada vendida. Solo lo ven él y el admin.
@@ -1162,7 +1161,7 @@ app.get('/api/admin/acreditacion', requireAuth(ORGANIZACION), async (req, res) =
       const pagadaEl = fechaAR(o.pagadaEn || o.updatedAt)
       let acredita, monto
       if (o.metodo === 'chytapay') {
-        // Chytapay acredita en el momento en la cuenta del organizador, ya sin la parte de José ni su comisión.
+        // Chytapay acredita en el momento en la cuenta del organizador, ya sin la parte de José (su 0,968 % se cobra al retirar).
         acredita = pagadaEl
         monto = Number(o.total) * REPARTO_ORGANIZADOR_CHYTAPAY
       } else {
