@@ -96,10 +96,10 @@ const VENTA_ABIERTA = String(process.env.VENTA_ABIERTA || 'true') !== 'false'
 // 92,5 % según la adenda firmada; confirmado en la rendición de producción del 27/10 (7,5 % a 23497 = José).
 const REPARTO_ORGANIZADOR = numEnv('REPARTO_ORGANIZADOR', 0.925)
 // Chytapay (José, 31/12/2026): deposita los $33.000 enteros en la cuenta del organizador y le descuenta la comisión
-// de José (Portal → Comisión, sobre el total); tienen que quedarle $30.400 → 7,87 % (organizador $30.402,90, José
-// $2.597,10). El 0,8 % + IVA de Chytapay lo paga cada uno sobre lo suyo AL RETIRAR, así que el calendario de cobro
-// muestra lo que queda en la cuenta del organizador, sin ese descuento. Acá solo sirve para ese calendario.
-const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 7.87)
+// de José (Portal → Comisión, sobre el total); tienen que quedarle ~$30.400. José la cargó en 7,88 % (organizador
+// $30.399,60, José $2.600,40). El 0,8 % + IVA de Chytapay lo paga cada uno sobre lo suyo AL RETIRAR, así que el
+// calendario de cobro muestra lo que queda en la cuenta del organizador, sin ese descuento. Solo sirve para ese calendario.
+const CHYTAPAY_DISTRIBUCION_PCT = numEnv('CHYTAPAY_DISTRIBUCION_PCT', 7.88)
 const REPARTO_ORGANIZADOR_CHYTAPAY = 1 - CHYTAPAY_DISTRIBUCION_PCT / 100
 // CHYTAPAY_VENTA=false lo saca de la compra aunque la cuenta esté conectada (llave para apagarlo sin deploy de código).
 const CHYTAPAY_APAGADO = String(process.env.CHYTAPAY_VENTA || '').trim().toLowerCase() === 'false'
